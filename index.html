@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POUCH CELL LAB — AI 설계 · 물리 기반 가상 실험</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0D1115;--panel:#151B21;--panel2:#1A222A;--line:#26313C;--line2:#31404D;
+  --text:#E9EEF3;--muted:#8A99A8;--dim:#5C6B7A;
+  --copper:#D18A4F;--copper-glow:#E8A667;--alu:#A9B7C3;
+  --ion:#3EDB9C;--ion-dim:#1E8A61;--warn:#E8B44C;--bad:#E8695E;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans KR',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);overflow:hidden}
+.app{display:flex;height:100vh}
+.left{flex:0 0 66.666%;display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0}
+.topbar{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{display:flex;align-items:center;gap:10px}
+.cellmark{width:26px;height:16px;border:2px solid var(--copper);border-radius:3px;position:relative}
+.cellmark::after{content:'';position:absolute;right:-6px;top:3px;width:4px;height:6px;background:var(--copper);border-radius:1px}
+.cellmark::before{content:'';position:absolute;left:2px;top:2px;bottom:2px;width:55%;background:linear-gradient(90deg,var(--ion),transparent);border-radius:1px;animation:charge 3s ease-in-out infinite}
+@keyframes charge{0%,100%{width:25%}50%{width:80%}}
+.logo h1{font-size:15px;font-weight:700;letter-spacing:.5px}
+.logo h1 span{color:var(--copper);font-family:var(--mono);font-weight:600;font-size:12px;margin-left:8px;letter-spacing:2px}
+.topbar .linestat{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;gap:16px}
+.linestat b{color:var(--ion);font-weight:600}
+.phasebar{display:flex;border-bottom:1px solid var(--line);background:var(--panel)}
+.phase{padding:11px 22px;font-size:12.5px;font-weight:600;color:var(--dim);position:relative;display:flex;align-items:center;gap:8px}
+.phase .pn{font-family:var(--mono);font-size:10px;border:1px solid var(--line2);border-radius:4px;padding:1px 6px}
+.phase.active{color:var(--text)} .phase.active .pn{border-color:var(--copper);color:var(--copper)}
+.phase.done{color:var(--ion-dim)}
+.phase::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px}
+.phase.active::after{background:var(--copper)}
+.steprail{display:none;padding:0 22px;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;scrollbar-width:none}
+.steprail.show{display:flex} .steprail::-webkit-scrollbar{display:none}
+.step{flex:1;min-width:70px;padding:10px 4px 12px;text-align:center;cursor:pointer;position:relative;border:none;background:none;color:var(--dim);font-family:var(--sans)}
+.step .no{font-family:var(--mono);font-size:10px;letter-spacing:1px;display:block;margin-bottom:3px}
+.step .nm{font-size:11px;font-weight:500;white-space:nowrap}
+.step::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:transparent}
+.step.done{color:var(--muted)} .step.done .no{color:var(--ion-dim)}
+.step.failed .no{color:var(--bad)}
+.step.active{color:var(--text)} .step.active .no{color:var(--copper)} .step.active::after{background:var(--copper)}
+.step.locked{opacity:.35;cursor:not-allowed} .step:not(.locked):hover{color:var(--text)}
+.stagewrap{flex:1;overflow-y:auto;padding:26px 30px 40px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.screen{display:none} .screen.active{display:block}
+.btn{border:none;border-radius:8px;font-family:var(--sans);font-size:13px;font-weight:600;padding:10px 18px;cursor:pointer;transition:filter .15s,transform .1s}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--copper);color:#1A1108} .btn.primary:hover{filter:brightness(1.1)}
+.btn.ion{background:var(--ion);color:#06231A}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line2)} .btn.ghost:hover{color:var(--text);border-color:var(--dim)}
+.btn.big{padding:13px 28px;font-size:14.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* design */
+.designhero h2{font-size:26px;font-weight:700;letter-spacing:-.4px;margin-bottom:8px}
+.designhero h2 em{font-style:normal;color:var(--copper)}
+.designhero p{color:var(--muted);font-size:14px;line-height:1.8;max-width:700px;font-weight:300;margin-bottom:22px}
+.designhero p b{color:var(--text);font-weight:500}
+.goalbox{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:24px}
+.goalbox .fld{display:flex;flex-direction:column;gap:6px}
+.goalbox label{font-size:11.5px;color:var(--muted);font-weight:500}
+.goalbox select,.goalbox input{background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--text);font-family:var(--sans);font-size:13.5px;padding:10px 12px;outline:none}
+.goalbox select:focus,.goalbox input:focus{border-color:var(--copper)}
+.thinking{display:none;align-items:center;gap:12px;padding:22px;color:var(--muted);font-size:13.5px}
+.thinking.show{display:flex}
+.spinner{width:16px;height:16px;border:2px solid var(--line2);border-top-color:var(--copper);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.candgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.cand{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;cursor:pointer;transition:border-color .15s,transform .15s;display:flex;flex-direction:column}
+.cand:hover{border-color:var(--line2);transform:translateY(-2px)}
+.cand.sel{border-color:var(--copper);box-shadow:0 0 0 1px var(--copper)}
+.cand.top{border-color:rgba(209,138,79,.4)}
+.candtop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.cand .tag{font-family:var(--mono);font-size:10px;letter-spacing:1.2px;color:var(--copper);margin-bottom:5px}
+.cand h3{font-size:16px;font-weight:700;margin-bottom:3px}
+.cand .chem{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.cand .score{text-align:center;flex:none} .cand .score b{font-family:var(--mono);font-size:26px;color:var(--copper-glow);line-height:1;display:block}
+.cand .score span{font-family:var(--mono);font-size:8px;color:var(--dim);letter-spacing:1.5px}
+.radarwrap{height:150px;margin:4px auto 12px;display:flex;align-items:center;justify-content:center}
+.minirows{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted);margin-bottom:12px}
+.minirows b{color:var(--text);font-family:var(--mono)}
+.cand .why{font-size:11.5px;color:var(--muted);line-height:1.65;flex:1;border-top:1px solid var(--line);padding-top:10px;margin-bottom:12px}
+.cand .pick{width:100%}
+
+/* experiment */
+.stagehead{margin-bottom:6px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.stagehead .idx{font-family:var(--mono);font-size:13px;color:var(--copper);letter-spacing:2px}
+.stagehead h2{font-size:24px;font-weight:700;letter-spacing:-.3px}
+.stagehead .en{font-family:var(--mono);font-size:12px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+.stagedesc{color:var(--muted);font-size:14px;line-height:1.75;max-width:720px;margin:10px 0 16px;font-weight:300}
+.stagedesc b{color:var(--text);font-weight:500}
+.subbar{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.recipebadge{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:5px 14px}
+.recipebadge b{color:var(--copper)}
+.gatebadge{font-family:var(--mono);font-size:11px;font-weight:600;padding:5px 14px;border-radius:20px;letter-spacing:.5px}
+.gatebadge.pass{color:var(--ion);border:1px solid rgba(62,219,156,.4);background:rgba(62,219,156,.08)}
+.gatebadge.fail{color:var(--bad);border:1px solid rgba(232,105,94,.45);background:rgba(232,105,94,.08)}
+.optbar{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,rgba(62,219,156,.08),rgba(62,219,156,.02));border:1px solid rgba(62,219,156,.28);border-radius:10px;padding:12px 16px;margin-bottom:14px}
+.optbar .optxt{flex:1;display:flex;flex-direction:column;gap:2px}
+.optbar .optxt b{font-size:13px;color:var(--ion)}
+.optbar .optxt span{font-size:11.5px;color:var(--muted)}
+.optbar .btn{flex:none;white-space:nowrap}
+.paramgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:18px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px 15px}
+.pcard.aiSet{border-color:rgba(209,138,79,.35)}
+.pcard.disabled{opacity:.5;pointer-events:none}
+.pcard .plabel{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.pcard .plabel .nm{font-size:13px;font-weight:600}
+.pcard .plabel .unit{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.pcard .aitag{font-family:var(--mono);font-size:9px;color:var(--copper);letter-spacing:1px}
+.pcard .valrow{display:flex;align-items:center;gap:12px}
+.pcard input[type=range]{flex:1;appearance:none;height:4px;border-radius:2px;background:var(--line2);outline:none;cursor:pointer}
+.pcard input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:var(--copper);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--copper);cursor:pointer}
+.pcard input[type=number]{width:84px;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:13.5px;font-weight:500;padding:7px 9px;text-align:right;outline:none}
+.pcard input[type=number]:focus{border-color:var(--copper)}
+.pcard select{width:100%;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;color:var(--text);font-size:13.5px;padding:9px 10px;outline:none;cursor:pointer}
+.fbbox{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.fb{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.55;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
+.fb .dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
+.fb.ok{border-color:rgba(62,219,156,.22)} .fb.ok .dot{background:var(--ion)}
+.fb.warn{border-color:rgba(232,180,76,.28)} .fb.warn .dot{background:var(--warn)}
+.fb.bad{border-color:rgba(232,105,94,.4);background:rgba(232,105,94,.05)} .fb.bad .dot{background:var(--bad)}
+.fb .txt{color:var(--muted)} .fb .txt b{color:var(--text);font-weight:600}
+.fb .det{color:var(--dim);font-size:12px;margin-top:4px;line-height:1.6}
+.fb.bad .det{color:var(--muted)}
+.runbox{border:1px solid var(--line2);border-radius:12px;background:var(--panel2);padding:18px 20px;margin-bottom:20px}
+.runbox .rhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.runbox .rhead h3{font-size:14px;font-weight:700}
+.runbox .rhead .st{font-family:var(--mono);font-size:10.5px;letter-spacing:1.5px;padding:3px 10px;border-radius:4px;border:1px solid var(--line2);color:var(--dim)}
+.runbox .rhead .st.run{color:var(--warn);border-color:var(--warn)}
+.runbox .rhead .st.pass{color:var(--ion);border-color:var(--ion)}
+.runbox .rhead .st.fail{color:var(--bad);border-color:var(--bad)}
+.progress{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:12px}
+.progress i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--copper),var(--copper-glow));transition:width .12s linear}
+.console{background:#080B0E;border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:11.5px;line-height:1.85;color:var(--muted);height:140px;overflow-y:auto;padding:10px 14px;margin-bottom:14px;scrollbar-width:thin}
+.console .t{color:var(--dim);margin-right:8px} .console .ok{color:var(--ion)} .console .wr{color:var(--warn)} .console .er{color:var(--bad)}
+.qctable{width:100%;border-collapse:collapse;font-size:12.5px;display:none} .qctable.show{display:table}
+.qctable th{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--dim);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+.qctable td{padding:8px 10px;border-bottom:1px solid var(--line);color:var(--muted)} .qctable td.v{font-family:var(--mono);color:var(--text)}
+.qctable .pass{color:var(--ion);font-weight:600} .qctable .fail{color:var(--bad);font-weight:600}
+.navrow{display:flex;gap:12px;align-items:center} .navrow .spacer{flex:1}
+
+/* report */
+.report{background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:26px 28px;max-width:820px}
+.report h2{font-size:22px;margin-bottom:4px}
+.report .lot{font-family:var(--mono);font-size:11px;color:var(--copper);letter-spacing:2px;margin-bottom:20px}
+.repgrid{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center}
+.report .grade{font-size:46px;font-weight:700;color:var(--ion);font-family:var(--mono)}
+.report .specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}
+.report .sp .k{font-size:11px;color:var(--dim)} .report .sp .v{font-family:var(--mono);font-size:17px;font-weight:600}
+.repradar{width:190px;height:190px} @media(max-width:640px){.repgrid{grid-template-columns:1fr}.repradar{margin:0 auto}}
+.report table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:20px}
+.report th{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--dim);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.report td{padding:7px 8px;border-bottom:1px solid var(--line);color:var(--muted)}
+.report td.v{font-family:var(--mono);color:var(--text)} .report td.pass{color:var(--ion)}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(5,8,11,.72);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:50}
+.overlay.show{display:flex}
+.modal{background:var(--panel2);border:1px solid var(--line2);border-radius:14px;padding:26px 28px;width:min(500px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal h3{font-size:17px;font-weight:700;margin-bottom:6px}
+.modal .msub{font-family:var(--mono);font-size:10.5px;color:var(--copper);letter-spacing:1.5px;margin-bottom:14px}
+.modal .mbody{font-size:13px;color:var(--muted);line-height:1.8;margin-bottom:20px} .modal .mbody b{color:var(--text)}
+.modal .mrow{display:flex;gap:10px;justify-content:flex-end}
+
+/* right */
+.right{flex:0 0 33.333%;display:flex;flex-direction:column;background:#0A0E12;min-width:0}
+.twinhead{padding:13px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.twinhead .rec{width:8px;height:8px;border-radius:50%;background:var(--bad);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.twinhead .t{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--muted)}
+.twinhead .stg{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--copper)}
+#canvas3d{flex:1;position:relative;min-height:0}
+#canvas3d canvas{display:block;width:100%!important;height:100%!important}
+.scenelabel{position:absolute;left:16px;bottom:14px;font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:1.5px;pointer-events:none}
+.telemetry{border-top:1px solid var(--line);padding:14px 18px 16px;background:var(--panel)}
+.telemetry h4{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--dim);margin-bottom:10px}
+.teltop{display:flex;gap:14px;align-items:center}
+.telgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;flex:1}
+.tel .k{font-size:10.5px;color:var(--muted);margin-bottom:1px}
+.tel .v{font-family:var(--mono);font-size:17px;font-weight:600}
+.tel .v small{font-size:10px;color:var(--dim);font-weight:400;margin-left:3px}
+.tel .v.ion{color:var(--ion)} .tel .v.copper{color:var(--copper-glow)}
+.miniradar{width:118px;height:118px;flex:none}
+.qbar{margin-top:10px}
+.qbar .qk{font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between}
+.qbar .qk b{font-family:var(--mono);color:var(--text)}
+.qbar .qtrack{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:5px}
+.qbar .qfill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--bad),var(--warn),var(--ion));width:0%;transition:width .5s ease}
+@media (max-width:900px){body{overflow:auto}.app{flex-direction:column;height:auto}.left{flex:none;border-right:none;border-bottom:1px solid var(--line)}.right{flex:none}#canvas3d{height:320px;flex:none}.stagewrap{overflow:visible}}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--copper);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="left">
+    <div class="topbar">
+      <div class="logo"><div class="cellmark"></div>
+        <h1>파우치셀 가상 실험실<span>POUCH CELL LAB v3.0</span></h1></div>
+      <div class="linestat"><span>MODE&nbsp;<b id="lsStatus">DESIGN</b></span><span>LOT&nbsp;<b style="color:var(--copper)" id="lsLot">—</b></span></div>
+    </div>
+    <div class="phasebar">
+      <div class="phase active" id="ph0"><span class="pn">P1</span>AI 소재 설계</div>
+      <div class="phase" id="ph1"><span class="pn">P2</span>가상 실험 라인</div>
+      <div class="phase" id="ph2"><span class="pn">P3</span>최종 리포트</div>
+    </div>
+    <nav class="steprail" id="steprail"></nav>
+    <div class="stagewrap" id="stagewrap">
+      <section class="screen active" id="scrDesign">
+        <div class="designhero">
+          <h2>AI가 물성 조합을 대조하고 <em>6각형 최적점</em>을 설계합니다</h2>
+          <p>목표를 정하면 활물질·조성·로딩·밀도·전해액 조합을 교차 탐색해, <b>에너지밀도·안전성·수명·급속충전·가성비·제조성</b> 6축을 모두 균형 있게 맞춘 후보를 제시합니다. 물리적으로 만들 수 없는 조합은 후보에서 자동 제외됩니다.</p>
+        </div>
+        <div class="goalbox">
+          <div class="fld"><label>설계 목표</label>
+            <select id="aiGoal">
+              <option value="energy">에너지 밀도 최대화</option>
+              <option value="life">사이클 수명 최대화</option>
+              <option value="fast">급속충전 성능</option>
+              <option value="cost">저비용 · 안정 양산</option>
+              <option value="balance" selected>균형형 (범용)</option>
+            </select></div>
+          <div class="fld"><label>목표 용량 (Ah)</label><input type="number" id="capTarget" value="10" min="1" max="60" step="1" style="width:110px"></div>
+          <div class="fld"><label>&nbsp;</label><button class="btn primary big" id="btnAI">⚡ AI 추천 실행</button></div>
+          <div class="fld"><label>&nbsp;</label><button class="btn ghost" id="btnPreset">오프라인 최적화</button></div>
+        </div>
+        <div class="thinking" id="thinking"><span class="spinner"></span><span id="thinkTxt">물성 조합을 교차 대조하는 중…</span></div>
+        <div class="candgrid" id="candgrid"></div>
+        <p id="candNote" style="display:none;color:var(--dim);font-size:12px;margin-top:12px">카드를 선택하면 6축 프로파일을 확인하고 실험 시작 여부를 묻습니다. 각 후보는 전 공정 통과가 검증된 조합입니다.</p>
+      </section>
+
+      <section class="screen" id="scrExp">
+        <div class="stagehead"><span class="idx" id="stIdx">01</span><h2 id="stName"></h2><span class="en" id="stEn"></span></div>
+        <p class="stagedesc" id="stDesc"></p>
+        <div class="subbar">
+          <div class="recipebadge">레시피: <b id="recipeName">—</b></div>
+          <div class="gatebadge pass" id="gateBadge">✓ 현재 값 — 통과 가능</div>
+        </div>
+        <div class="paramgrid" id="paramgrid"></div>
+        <div class="fbbox" id="fbbox"></div>
+        <div class="runbox">
+          <div class="rhead"><h3>공정 실행 콘솔</h3><span class="st" id="runState">IDLE</span><div style="flex:1"></div><button class="btn primary" id="btnRun">▶ 공정 실행</button></div>
+          <div class="progress"><i id="runProg"></i></div>
+          <div class="console" id="console"></div>
+          <table class="qctable" id="qctable"><thead><tr><th>검사 항목</th><th>측정값</th><th>규격</th><th>판정</th></tr></thead><tbody id="qcbody"></tbody></table>
+        </div>
+        <div class="navrow"><button class="btn ghost" id="btnPrev">← 이전 공정</button><div class="spacer"></div><button class="btn ion" id="btnNext" disabled>다음 공정 →</button></div>
+      </section>
+
+      <section class="screen" id="scrReport"></section>
+    </div>
+  </div>
+  <div class="right">
+    <div class="twinhead"><div class="rec"></div><span class="t">DIGITAL TWIN — LIVE</span><span class="stg" id="twinStage">DESIGN</span></div>
+    <div id="canvas3d"><div class="scenelabel" id="sceneLabel">TARGET CELL PREVIEW</div></div>
+    <div class="telemetry">
+      <h4>CELL TELEMETRY · 실시간 물리 계산</h4>
+      <div class="teltop">
+        <div class="telgrid">
+          <div class="tel"><div class="k">셀 용량</div><div class="v copper" id="telCap">—<small>Ah</small></div></div>
+          <div class="tel"><div class="k">에너지밀도</div><div class="v" id="telWhkg">—<small>Wh/kg</small></div></div>
+          <div class="tel"><div class="k">공칭 전압</div><div class="v" id="telV">—<small>V</small></div></div>
+          <div class="tel"><div class="k">적층</div><div class="v" id="telN">—<small>층</small></div></div>
+        </div>
+        <div class="miniradar" id="miniRadar"></div>
+      </div>
+      <div class="qbar"><div class="qk"><span>종합 최적 점수</span><b id="telQtxt">—</b></div><div class="qtrack"><div class="qfill" id="qfill"></div></div></div>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3>이 조합으로 하시겠습니까?</h3>
+    <div class="msub">RECIPE CONFIRMATION</div>
+    <div class="mbody" id="mBody"></div>
+    <div class="mrow"><button class="btn ghost" id="mCancel">다시 고르기</button><button class="btn primary" id="mOk">확인 — 가상 실험 시작</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================
+   POUCH CELL LAB v3 — 물리 기반 엔진
+   모든 파생량은 입력값으로부터 실제 계산됩니다.
+   ========================================================= */
+
+/* ---- 소재 물성 (실측 근사값) ---- */
+const MAT = {
+  NCM811:{cap:200, v:3.70, name:'NCM811 (Ni 80%)', tapDens:4.75, dRange:[3.2,3.65], cutoff:4.20, thermal:0.55, cost:2, aNi:0.80},
+  NCM622:{cap:178, v:3.70, name:'NCM622 (Ni 60%)', tapDens:4.70, dRange:[3.1,3.55], cutoff:4.25, thermal:0.70, cost:3, aNi:0.60},
+  LFP:   {cap:160, v:3.20, name:'LFP (인산철)',    tapDens:3.55, dRange:[2.2,2.55], cutoff:3.65, thermal:0.95, cost:5, aNi:0},
+  LCO:   {cap:150, v:3.80, name:'LCO (코발트산)',  tapDens:5.05, dRange:[3.6,4.05], cutoff:4.30, thermal:0.60, cost:1, aNi:0}
+};
+const SEP = {PE:{th:12,heat:0.5,name:'PE 습식'}, PP:{th:16,heat:0.4,name:'PP 건식'}, CCS:{th:14,heat:0.95,name:'세라믹 코팅'}};
+const ELYTE = {EC_DMC:{ion:0.7,sei:0.6,fast:0.5,name:'1M LiPF6 EC:DMC'},
+               TERNARY:{ion:0.85,sei:0.95,fast:0.7,name:'1.2M LiPF6 삼원계+FEC'},
+               LIFSI:{ion:1.0,sei:0.85,fast:1.0,name:'고농도 LiFSI'}};
+
+/* =========================================================
+   핵심 물리 계산  —  입력 V → 파생 물성 P
+   ========================================================= */
+function physics(S){
+  const m = MAT[S.material], sep = SEP[S.separator]||SEP.CCS, el = ELYTE[S.elyte]||ELYTE.TERNARY;
+  const P = {};
+
+  // ---- 조성 ----
+  P.compSum = +(S.activeRatio + S.carbonRatio + S.binderRatio).toFixed(2);
+
+  // ---- 슬러리 점도 (Krieger-Dougherty 근사) ----
+  // 고형분↑, 바인더↑ → 점도 급증. 기준점 보정.
+  const phi = S.solid/100;                       // 고형분 분율
+  const relVisc = Math.pow(Math.max(0.04, 1 - phi/0.78), -2.0);   // Krieger-Dougherty 근사
+  const rpmTerm = 1 + (S.mixRPM<1500 ? (1500-S.mixRPM)/9000 : 0); // 저속일수록 분산 부족→점도↑
+  P.viscosity = Math.round(450 * relVisc * (0.75 + S.binderRatio/8) * rpmTerm);
+  P.viscOK = P.viscosity >= 2500 && P.viscosity <= 16000;
+
+  // ---- 코팅 로딩 → 면적당 용량 ----
+  P.areaCap = m.cap * (S.loading/1000) * (S.activeRatio/100);   // mAh/cm² (단면)
+  const cellArea = S.cellW * S.cellH / 100;                     // cm²
+
+  // ---- 전극 밀도 → 공극률 (이론밀도 대비) ----
+  // 활물질+도전재+바인더 혼합 이론밀도 근사
+  const compTheoDens = m.tapDens*0.62 + 1.8*(S.carbonRatio+S.binderRatio)/100 + m.tapDens*0.38;
+  P.theoDens = compTheoDens;
+  // 입력 density로부터 실제 공극률 역산 (사용자가 porosity를 직접 줘도, density와 상충하면 감지)
+  P.calcPorosity = Math.max(2, Math.min(60, (1 - S.density/compTheoDens) * 100));
+  P.porosityGap = Math.abs(P.calcPorosity - S.porosity);       // 밀도-공극률 불일치 정도
+
+  // ---- 건조: 3챔버(Zone1 예열 / Zone2 본건조 / Zone3 서냉) 개별 제어 ----
+  const zones = [[S.dryT1,S.dryA1],[S.dryT2,S.dryA2],[S.dryT3,S.dryA3]];
+  const dt = S.dryTime/3;                         // 존당 체류 시간
+  let resid = 6500;
+  zones.forEach(([T,A])=>{ const k=Math.max(0,(T-45)/60); resid *= Math.exp(-k*dt*(0.35 + A*0.015)); });
+  P.residNMP = Math.max(20, Math.round(resid));
+  P.dryPeak = Math.max(S.dryT1,S.dryT2,S.dryT3);
+  // 접착력: 피크 과열 시 바인더 마이그레이션 붕괴, 적정 온도+충분 시간엔 양호
+  P.adhesion = P.dryPeak>145 ? (24 - (P.dryPeak-145)*0.9) : Math.min(24, 9 + S.dryTime*1.2 + (S.binderRatio-1)*3);
+
+  // ---- 리튬 확산 / 급속충전 한계 (전극 두께·공극률·이온전도도 기반) ----
+  const coatThick = (S.loading/1000) / S.density * 10000;      // µm (편면): mg/cm²→g, /밀도, cm→µm
+  P.coatThick = coatThick;
+  // 확산 시간 ~ 두께² / (공극률 × 이온전도). C-rate 한계 근사.
+  const tort = Math.pow(Math.max(0.1,S.porosity/100), -1.5);    // 굴곡도
+  P.maxCrate = 6.5 * el.ion / (Math.pow(coatThick/50,1.7) * tort/3);
+  P.maxCrate = Math.max(0.3, Math.min(6, P.maxCrate));
+
+  // ---- N/P 안전 마진 ----
+  P.npMargin = S.npRatio;
+
+  // ---- 셀 용량 (실측 계산) ----
+  const nCathode = S.layers;
+  let capAh = P.areaCap * cellArea * 2 * nCathode / 1000;       // Ah
+  // 공정 손실 반영
+  const utilLoss = (S.porosity<20?0.10:0) + (P.maxCrate<S.cRate?0.06:0) + (S.npRatio<1.05?0.05:0);
+  P.capAh = capAh * (1 - Math.min(0.25,utilLoss));
+
+  // ---- 질량 / 에너지 밀도 (BOM 기반) ----
+  const cathodeMass = (S.loading/1000)*cellArea*2*nCathode;                    // g (양극 활물질층)
+  const foilMass = cellArea*2*nCathode*(15*2.7 + 8*8.96)/10000;               // Al+Cu 집전체
+  const sepMass = cellArea*(nCathode*2+1)*(sep.th*0.95)/10000;                // 분리막
+  const elyteMass = P.capAh * S.fillAmt;                                       // 전해액
+  const anodeMass = cathodeMass * S.npRatio * 0.55;                            // 흑연 음극 근사
+  const packMass = (cathodeMass+anodeMass)*0.12 + 4;                           // 파우치+탭
+  P.cellMass = cathodeMass + anodeMass + foilMass + sepMass + elyteMass + packMass;
+  P.whkg = P.capAh * m.v / (P.cellMass/1000);
+  P.whL = P.whkg * 0.62;                                                        // 부피밀도 근사(g/cc→)
+
+  // ---- 초기 쿨롱 효율 & 수명 ----
+  P.ice = 95.5 - S.cRate*8 - (S.cutoff>m.cutoff?(S.cutoff-m.cutoff)*40:0) - (P.residNMP>800?3:0) - (el===ELYTE.EC_DMC?1.5:0);
+  P.cycles = Math.round((m===MAT.LFP?3400:1900)
+    * (el.sei) * (S.npRatio>=1.05?1:0.7) * (S.porosity>=25?1:0.85)
+    * (S.cutoff<=m.cutoff?1:0.6) * (S.agingTemp<=50?1:0.9) * (S.cRate<=0.2?1:0.92));
+
+  // ---- 안전 지수 (0~1) ----
+  P.safety = m.thermal * sep.heat
+    * (S.cutoff<=m.cutoff?1:0.5)                 // 과충전 컷오프
+    * (S.npRatio>=1.05?1:0.55)                   // 리튬석출
+    * (S.burr<=20?1:(S.burr<=35?0.8:0.5))        // 내부단락 버
+    * (S.porosity>=20?1:0.7)                     // 함침
+    * (P.residNMP<=800?1:0.85);
+
+  // ---- 제조 난이도(가공성) 0~1 (높을수록 쉬움) ----
+  P.manuf = 1
+    * (P.viscOK?1:0.6)
+    * (S.loading<=24?1:0.7)                      // 고로딩 코팅 난이도
+    * (S.layers<=48?1:0.75)                      // 고적층 정렬 난이도
+    * (P.porosityGap<4?1:0.7)                    // 밀도-공극 정합성
+    * (Math.abs(P.compSum-100)<0.5?1:0.4);
+
+  // ---- 비용 효율 0~1 ----
+  P.costScore = (m.cost/5)*0.5 + (el===ELYTE.LIFSI?0.1:0.3) + (S.loading>=16?0.2:0.1);
+  P.costScore = Math.min(1,P.costScore);
+
+  return P;
+}
+
+/* =========================================================
+   6축 레이더 평가 (N각형 최적)
+   각 축 0~100. 목표 프로파일과 비교해 종합점수 산출.
+   ========================================================= */
+const AXES = [
+  {key:'energy', label:'에너지밀도'},
+  {key:'safety', label:'안전성'},
+  {key:'life',   label:'수명'},
+  {key:'fast',   label:'급속충전'},
+  {key:'cost',   label:'가성비'},
+  {key:'manuf',  label:'제조성'}
+];
+// 목표별 가중치 (합=1 아니어도 됨, 정규화)
+const GOAL_W = {
+  energy: {energy:3.0,safety:1.2,life:1.0,fast:0.8,cost:1.0,manuf:1.0},
+  life:   {energy:1.0,safety:1.5,life:3.0,fast:0.8,cost:1.2,manuf:1.2},
+  fast:   {energy:1.2,safety:1.3,life:1.2,fast:3.0,cost:0.9,manuf:1.0},
+  cost:   {energy:1.0,safety:1.3,life:1.3,fast:0.8,cost:3.0,manuf:1.5},
+  balance:{energy:1.4,safety:1.6,life:1.4,fast:1.2,cost:1.3,manuf:1.3}
+};
+function radar(S){
+  const P = physics(S), m = MAT[S.material];
+  const clamp=v=>Math.max(0,Math.min(100,v));
+  const ax = {
+    energy: clamp((P.whkg-90)/(300-90)*100),
+    safety: clamp(P.safety*100),
+    life:   clamp(P.cycles/3400*100),
+    fast:   clamp((P.maxCrate-0.3)/(6-0.3)*100),
+    cost:   clamp(P.costScore*100),
+    manuf:  clamp(P.manuf*100)
+  };
+  return {ax, P};
+}
+function radarScore(S, goal){
+  const {ax,P} = radar(S);
+  const w = GOAL_W[goal]||GOAL_W.balance;
+  let num=0, den=0;
+  AXES.forEach(a=>{ num += ax[a.key]*w[a.key]; den += w[a.key]; });
+  // 균형 페널티: 최저 축이 너무 낮으면 감점 (한 축 희생 방지)
+  const minAx = Math.min(...AXES.map(a=>ax[a.key]));
+  const balancePenalty = minAx<35 ? (35-minAx)*0.5 : 0;
+  const score = Math.max(0, num/den - balancePenalty);
+  return {score:Math.round(score), ax, P, minAx:Math.round(minAx)};
+}
+
+/* =========================================================
+   공정별 통과 판정 (물리 기반 하드 게이트 + 소프트 경고)
+   반환: {gate:'PASS'|'FAIL', items:[{lv,txt,detail}]}
+   ========================================================= */
+function gateFor(i, S){
+  S = S||V;
+  const P = physics(S), m = MAT[S.material];
+  const items=[]; let fail=false;
+  const F=(txt,detail)=>{fail=true; items.push({lv:'bad',txt,detail});};
+  const W=(txt,detail)=>items.push({lv:'warn',txt,detail});
+  const O=(txt,detail)=>items.push({lv:'ok',txt,detail});
+
+  switch(STAGES[i].id){
+    case 'mix':{
+      if(Math.abs(P.compSum-100)>0.01)
+        F(`조성 합계가 ${P.compSum}% 입니다.`,`활물질+도전재+바인더는 정확히 100%여야 계량기가 배합을 승인합니다. 현재 ${P.compSum>100?'초과':'부족'} ${Math.abs(P.compSum-100).toFixed(1)}%.`);
+      else O(`조성 100% 정합.`,`${m.name} ${S.activeRatio} / 도전재 ${S.carbonRatio} / 바인더 ${S.binderRatio}`);
+
+      if(P.viscosity>16000)
+        F(`슬러리 점도 ${P.viscosity.toLocaleString()} cP — 코팅 불가.`,`고형분 ${S.solid}%가 너무 높아 점도가 상한(16,000cP)을 초과했습니다. 슬롯다이 펌프가 이송하지 못하고 줄무늬·미도포가 발생합니다. 고형분을 낮추거나 바인더를 줄이세요.`);
+      else if(P.viscosity<2500)
+        F(`슬러리 점도 ${P.viscosity.toLocaleString()} cP — 너무 묽음.`,`고형분이 낮아 코팅 시 흘러내려 로딩 편차가 규격을 벗어납니다. 고형분을 높이세요.`);
+      else O(`점도 ${P.viscosity.toLocaleString()} cP — 코팅 가능 구간.`,`슬롯다이 이송 안정 범위(2,500–16,000cP).`);
+
+      if(S.carbonRatio<1.2) W(`도전재 ${S.carbonRatio}% — 전도 네트워크 취약.`,`전자 전달 경로가 끊겨 내부저항↑·출력↓. 1.5% 이상 권장.`);
+      if(S.binderRatio<1.2) W(`바인더 ${S.binderRatio}% — 접착 부족 예상.`,`후속 캘린더링·충방전에서 활물질 탈리 위험.`);
+      if(S.mixRPM>2400) W(`교반 ${S.mixRPM}rpm — 전단 발열.`,`PVDF 겔화로 점도가 튈 수 있어 재킷 냉각 필수.`);
+      break;}
+
+    case 'coat':{
+      if(P.coatThick>140)
+        F(`편면 코팅 두께 ${P.coatThick.toFixed(0)}µm — 건조 한계 초과.`,`로딩 ${S.loading}mg/cm²와 밀도 ${S.density}g/cc 조합에서 도막이 너무 두꺼워 균일 건조가 불가능하고 내부 크랙이 생깁니다. 로딩을 낮추거나 밀도를 높이세요.`);
+      else O(`편면 두께 ${P.coatThick.toFixed(0)}µm.`,`면적당 용량 ${P.areaCap.toFixed(2)} mAh/cm².`);
+
+      if(S.loading>26) W(`고로딩 ${S.loading}mg/cm² — 급속충전 급감.`,`Li 확산 거리가 길어 최대 C-rate가 ${P.maxCrate.toFixed(1)}C로 제한됩니다.`);
+      if(S.coatSpeed>60 && S.dryTime<4) W(`고속코팅+짧은 건조.`,`속도 ${S.coatSpeed}m/min 대비 건조 체류가 부족해 용매 잔류 위험.`);
+      if(S.loading<9) W(`저로딩 ${S.loading} — 에너지밀도 손실.`,`집전체·분리막 비중↑.`);
+      break;}
+
+    case 'dry':{
+      if(P.residNMP>800)
+        F(`잔류 NMP ${P.residNMP.toLocaleString()} ppm — 규격(≤800) 초과.`,`Zone1 ${S.dryT1}°C / Zone2 ${S.dryT2}°C / Zone3 ${S.dryT3}°C, 총 ${S.dryTime}min 프로파일로는 용매가 다 날아가지 않습니다. 특히 본건조(Zone2) 온도·풍속이 부족합니다. 잔류 NMP는 셀 팽창·가스·수명 저하를 유발해 이 전극은 폐기됩니다.`);
+      else O(`잔류 NMP ${P.residNMP.toLocaleString()} ppm — 합격.`,`Zone1 ${S.dryT1}°C·Zone2 ${S.dryT2}°C·Zone3 ${S.dryT3}°C 프로파일.`);
+
+      if(P.dryPeak>145)
+        F(`최고 챔버 온도 ${P.dryPeak}°C — 바인더 마이그레이션.`,`과열로 바인더가 표면으로 쏠려 계면 접착력이 ${P.adhesion.toFixed(0)}gf/mm로 붕괴합니다. 캘린더링 중 박리됩니다. 어느 챔버든 145°C를 넘기지 마세요.`);
+      else if(P.adhesion<12) W(`접착력 ${P.adhesion.toFixed(0)}gf/mm — 낮음.`,`규격 ≥12. 바인더↑ 또는 건조 시간↑ 필요.`);
+      else O(`접착력 ${P.adhesion.toFixed(0)}gf/mm.`,`계면 접착 양호.`);
+
+      // 존 프로파일 상식 체크 (예열<본건조, 서냉<본건조)
+      if(S.dryT1>S.dryT2+5) W(`Zone1(${S.dryT1}°C) > Zone2(${S.dryT2}°C).`,`예열존이 본건조보다 뜨거우면 표면 스킨층이 먼저 생겨 내부 용매가 갇히고 크랙이 납니다. 예열은 본건조보다 낮게.`);
+      if(S.dryT3>S.dryT2+5) W(`Zone3(${S.dryT3}°C) > Zone2(${S.dryT2}°C).`,`서냉존이 더 뜨거우면 냉각이 안 돼 열응력·컬이 발생합니다. 서냉은 본건조보다 낮게.`);
+      if(S.dryT1>=118) W(`Zone1 예열 ${S.dryT1}°C — 급속 증발.`,`예열이 너무 강하면 표면만 말라 크랙 위험. 90–110°C 권장.`);
+      break;}
+
+    case 'press':{
+      const [lo,hi]=m.dRange;
+      if(S.density>hi)
+        F(`전극 밀도 ${S.density}g/cc — ${m.name} 상한(${hi}) 초과.`,`과압착으로 활물질 입자가 깨지고 공극이 붕괴해 전해액이 침투하지 못합니다. 실제 달성 공극률은 ${P.calcPorosity.toFixed(0)}%로, 이온 저항이 급증해 급속충전·수명이 무너집니다.`);
+      else if(S.density<lo) W(`밀도 ${S.density} < 권장 ${lo}.`,`압착 부족으로 에너지밀도 손실.`);
+      else O(`밀도 ${S.density}g/cc — 권장 범위(${lo}–${hi}).`,`실제 공극률 ${P.calcPorosity.toFixed(0)}%.`);
+
+      if(P.calcPorosity<18)
+        F(`실제 공극률 ${P.calcPorosity.toFixed(0)}% — 함침 불가.`,`밀도 ${S.density}g/cc에서 물리적으로 계산된 공극이 18% 미만이라 전해액이 스며들 공간이 없습니다. 밀도를 낮추세요.`);
+      if(P.porosityGap>6) W(`입력 공극률과 실제값 ${P.porosityGap.toFixed(0)}%p 차이.`,`설정 ${S.porosity}% vs 밀도 기반 실제 ${P.calcPorosity.toFixed(0)}%. 밀도값을 우선 적용합니다.`);
+      break;}
+
+    case 'notch':{
+      if(S.burr>35)
+        F(`버 ${S.burr}µm — 분리막(${SEP[S.separator].th}µm) 관통.`,`절단 버가 분리막 두께보다 커서 양극·음극이 직접 닿는 내부 단락이 발생합니다. 안전상 이 전극은 통과할 수 없습니다. 레이저 초점·출력을 재조정하세요.`);
+      else if(S.burr>20) W(`버 ${S.burr}µm — 20µm 초과.`,`장기 신뢰성 저하 우려.`);
+      else O(`버 ${S.burr}µm — 양호.`,`분리막 대비 안전 마진 확보.`);
+      O(`전극 ${S.cellW}×${S.cellH}mm (${(S.cellW*S.cellH/100).toFixed(1)}cm²).`,'');
+      break;}
+
+    case 'stack':{
+      if(S.npRatio<1.03)
+        F(`N/P ${S.npRatio.toFixed(2)} — 리튬 석출 확정.`,`음극 용량이 양극을 못 받아내 충전 시 금속 리튬이 석출(덴드라이트)됩니다. 내부 단락·발화 위험으로 스태킹을 통과할 수 없습니다. N/P ≥ 1.05 필요.`);
+      else if(S.npRatio<1.05) W(`N/P ${S.npRatio.toFixed(2)} — 마진 부족.`,`저온·고율에서 석출 위험. 1.05 이상 권장.`);
+      else if(S.npRatio>1.20) W(`N/P ${S.npRatio.toFixed(2)} — 과다.`,`음극이 남아 에너지밀도 손실.`);
+      else O(`N/P ${S.npRatio.toFixed(2)} — 안전 마진.`,`양극 ${S.layers} / 음극 ${S.layers+1}매.`);
+      if(S.layers>52) W(`적층 ${S.layers}매 — 정렬 난도 급증.`,`X-ray 정렬 공차 관리 부담.`);
+      break;}
+
+    case 'weld':{
+      const need = 28 + S.layers*0.65;
+      const resist = 0.22 + Math.abs(S.weldE-need)*0.014;
+      if(S.weldE < need-20)
+        F(`용접 에너지 ${S.weldE}J — 적층 ${S.layers}매에 부족.`,`접합 저항이 ${resist.toFixed(2)}mΩ로 규격(≤0.6)을 초과하고 인장강도 미달로 탭이 떨어집니다. 약 ${Math.round(need)}J 필요.`);
+      else if(S.weldE > need+30)
+        F(`용접 에너지 ${S.weldE}J — 과다.`,`초음파 과입열로 무지부 박(15µm)이 찢어집니다. 약 ${Math.round(need)}J로 낮추세요.`);
+      else O(`용접 에너지 ${S.weldE}J — 적정(≈${Math.round(need)}J).`,`접합 저항 ${resist.toFixed(2)}mΩ.`);
+      break;}
+
+    case 'fill':{
+      const wet = Math.min(99.5, 104 - S.vacuum*0.55 - (P.calcPorosity<22?15:0) - (S.fillAmt<2.6?10:0));
+      if(wet<95)
+        F(`함침율 ${wet.toFixed(0)}% — 규격(≥95) 미달.`,`${P.calcPorosity<22?'공극률이 낮고 ':''}${S.fillAmt<2.6?'주액량이 부족해 ':''}전해액이 전극 내부까지 젖지 못합니다. 드라이 스팟이 남아 초기 불량이 됩니다.`);
+      else O(`함침율 ${wet.toFixed(0)}%.`,`진공 ${S.vacuum}kPa·주액 ${S.fillAmt}g/Ah.`);
+      if(S.fillAmt<2.6) W(`주액량 ${S.fillAmt}g/Ah — 부족.`,`사이클 중 전해액 고갈로 수명 급감.`);
+      else if(S.fillAmt>4.2) W(`주액량 과다.`,`무게·비용 손실, 스웰링 여유 감소.`);
+      break;}
+
+    case 'form':{
+      if(S.cutoff>m.cutoff)
+        F(`컷오프 ${S.cutoff}V — ${m.name} 상한(${m.cutoff}V) 초과.`,`과충전으로 양극 구조가 붕괴하고 발열·가스가 폭증합니다. 안전 인터록이 화성을 중단시킵니다. ${m.cutoff}V 이하로.`);
+      else O(`컷오프 ${S.cutoff}V — 상한 이내.`,`ICE 예상 ${P.ice.toFixed(1)}%.`);
+
+      if(S.cRate>0.5)
+        F(`화성 ${S.cRate}C — SEI 불량.`,`첫 충전이 너무 빨라 치밀한 SEI가 형성되지 못하고 가스가 다량 발생합니다. 0.2C 이하 권장.`);
+      else if(S.cRate>0.2) W(`화성 ${S.cRate}C — 다소 빠름.`,`SEI 다공질화로 초기효율 저하(ICE ${P.ice.toFixed(1)}%).`);
+      else O(`화성 ${S.cRate}C — 치밀 SEI.`,`ICE ${P.ice.toFixed(1)}%.`);
+
+      if(P.ice<88) W(`ICE ${P.ice.toFixed(1)}% — 낮음.`,`초기 비가역 손실 과다.`);
+      if(S.agingTemp>52) W(`에이징 ${S.agingTemp}°C — 과열.`,`SEI 과성장·비가역 손실.`);
+      break;}
+
+    case 'pack':{
+      const gas = S.degasVac<=10 ? 0.3 : 0.6+(S.degasVac-10)*0.14;
+      if(gas>0.8)
+        F(`잔류 가스 ${gas.toFixed(2)}cc — 규격(≤0.8) 초과.`,`디개싱 진공(${S.degasVac}kPa)이 약해 가스가 남아 셀이 부풀고 두께 규격을 벗어납니다. 진공을 10kPa 이하로.`);
+      else O(`잔류 가스 ${gas.toFixed(2)}cc.`,`디개싱 양호.`);
+      if(S.sealTemp<170||S.sealTemp>200)
+        F(`실링 온도 ${S.sealTemp}°C — 실링 불량.`,`PP 실런트 융착 온도(175–195°C)를 벗어나 밀봉 강도가 규격 미달입니다. 수분 침투로 필드 불량이 됩니다.`);
+      else O(`최종 실링 ${S.sealTemp}°C / ${S.sealTime}s.`,`밀봉 강도 확보.`);
+      break;}
+  }
+  return {gate: fail?'FAIL':'PASS', items};
+}
+</script>
+
+<script>
+/* ================= 공정 정의 ================= */
+const STAGES = [
+{ id:'mix', name:'슬러리 믹싱', en:'Slurry Mixing', label:'PLANETARY MIXER — 30L', dur:5,
+  desc:'양극 <b>활물질</b>·<b>도전재</b>·<b>바인더(PVDF)</b>를 NMP 용매에 분산시켜 슬러리를 만듭니다. 조성 합은 100%, 고형분과 바인더가 <b>슬러리 점도</b>를 결정하며 점도가 코팅 가능 범위를 벗어나면 이 단계에서 걸립니다.',
+  params:[
+    {key:'material',label:'양극 활물질',type:'select',options:Object.keys(MAT).map(k=>[k,MAT[k].name]),def:'NCM811'},
+    {key:'activeRatio',label:'활물질 비율',unit:'wt%',min:88,max:98,step:0.5,def:96},
+    {key:'carbonRatio',label:'도전재 비율',unit:'wt%',min:0.5,max:6,step:0.5,def:2},
+    {key:'binderRatio',label:'바인더 비율',unit:'wt%',min:0.5,max:6,step:0.5,def:2},
+    {key:'solid',label:'고형분 함량',unit:'wt%',min:40,max:75,step:1,def:52},
+    {key:'mixTime',label:'믹싱 시간',unit:'min',min:30,max:300,step:10,def:120},
+    {key:'mixRPM',label:'교반 속도',unit:'rpm',min:300,max:3000,step:100,def:1200}
+  ],
+  logs:['재킷 냉각수 순환 (18°C)','활물질 계량 투입 (±0.05%)','도전재 프리믹스','NMP 정량 주입','저속 습윤 (300rpm)','본 분산 {mixRPM}rpm','인라인 점도 측정','진공 탈포 (-95kPa)','25µm 필터링 배출']},
+{ id:'coat', name:'전극 코팅', en:'Slot-die Coating', label:'SLOT-DIE COATER', dur:5,
+  desc:'슬롯다이로 슬러리를 <b>알루미늄박</b> 위에 도포합니다. <b>로딩량</b>과 <b>밀도</b>가 편면 도막 두께를 결정하며, 두께가 건조 한계를 넘으면 크랙으로 통과하지 못합니다.',
+  params:[
+    {key:'loading',label:'로딩량(편면)',unit:'mg/cm²',min:6,max:32,step:0.5,def:16},
+    {key:'coatSpeed',label:'코팅 속도',unit:'m/min',min:5,max:80,step:1,def:30},
+    {key:'coatWidth',label:'코팅 폭',unit:'mm',min:100,max:600,step:10,def:300}
+  ],
+  logs:['Al박(15µm) 언와인딩','슬롯다이 갭 보정','펌프 유량 안정화','코팅 개시 {coatSpeed}m/min','β선 두께계 스캔','에지 프로파일 검사','로딩 피드백 제어','권취 완료']},
+{ id:'dry', name:'건조', en:'Drying', label:'3-ZONE HOT-AIR OVEN', dur:5,
+  desc:'열풍 오븐을 <b>3개 챔버</b>로 나눠 <b>존별 온도·풍속</b>을 개별 제어합니다. Zone1 예열(스킨층 방지)→Zone2 본건조(NMP 대량 증발)→Zone3 서냉(열응력 완화). 본건조가 약하면 용매가 남고, 어느 챔버든 과열되면 바인더가 표면으로 쏠려 접착이 붕괴합니다.',
+  params:[
+    {key:'dryT1',label:'Zone1 예열 온도',unit:'°C',min:60,max:150,step:5,def:90},
+    {key:'dryA1',label:'Zone1 풍속',unit:'m/s',min:2,max:20,step:1,def:6},
+    {key:'dryT2',label:'Zone2 본건조 온도',unit:'°C',min:70,max:170,step:5,def:130},
+    {key:'dryA2',label:'Zone2 풍속',unit:'m/s',min:2,max:20,step:1,def:10},
+    {key:'dryT3',label:'Zone3 서냉 온도',unit:'°C',min:50,max:150,step:5,def:100},
+    {key:'dryA3',label:'Zone3 풍속',unit:'m/s',min:2,max:20,step:1,def:6},
+    {key:'dryTime',label:'총 체류 시간',unit:'min',min:1,max:30,step:1,def:6}
+  ],
+  logs:['Zone1 예열 {dryT1}°C / {dryA1}m/s','Zone1 표면 예열 — 스킨 방지','Zone2 본건조 {dryT2}°C / {dryA2}m/s','Zone2 NMP 대량 증발','NMP 증기 회수 응축','Zone3 서냉 {dryT3}°C / {dryA3}m/s','IR 수분계 인라인 측정','잔류 용매 GC 분석']},
+{ id:'press', name:'롤 프레싱', en:'Calendering', label:'ROLL PRESS · HEATED', dur:4.5,
+  desc:'가열 롤로 압착합니다. <b>밀도</b>로부터 <b>실제 공극률</b>이 물리 계산되며, 소재 상한 밀도를 넘거나 공극이 붕괴하면 함침 불가로 걸립니다.',
+  params:[
+    {key:'density',label:'목표 전극 밀도',unit:'g/cc',min:2.0,max:4.2,step:0.05,def:3.4},
+    {key:'porosity',label:'목표 공극률',unit:'%',min:15,max:45,step:1,def:30},
+    {key:'pressLoad',label:'선압',unit:'kN/cm',min:2,max:30,step:1,def:12}
+  ],
+  logs:['롤 온도 안정화','갭 제로점 보정','선압 {pressLoad}kN/cm','1차 패스','두께 게이지 피드백','밀도 실측 샘플링','슬리팅 준비']},
+{ id:'notch', name:'노칭', en:'Laser Notching', label:'LASER NOTCHING M/C', dur:4.5,
+  desc:'레이저로 전극과 <b>탭(무지부)</b>을 성형합니다. 절단 <b>버</b>가 분리막 두께를 넘으면 내부 단락 위험으로 통과하지 못합니다.',
+  params:[
+    {key:'cellW',label:'전극 폭',unit:'mm',min:40,max:120,step:1,def:64},
+    {key:'cellH',label:'전극 길이',unit:'mm',min:60,max:180,step:1,def:96},
+    {key:'burr',label:'절단 버 크기',unit:'µm',min:5,max:60,step:1,def:15}
+  ],
+  logs:['레이저 출력 안정화 (1064nm)','비전 얼라인먼트','절단 {cellW}×{cellH}mm','집진기 가동','버 높이 현미경 검사','타발 카운트','매거진 적재']},
+{ id:'stack', name:'스태킹', en:'Z-fold Stacking', label:'Z-FOLD STACKING M/C', dur:6,
+  desc:'<b>양극–분리막–음극</b>을 적층합니다. <b>N/P 비율</b>이 음극 수용량을 결정하며 너무 낮으면 리튬 석출로 통과 불가입니다.',
+  params:[
+    {key:'layers',label:'양극 적층 수',unit:'매',min:8,max:64,step:2,def:32},
+    {key:'separator',label:'분리막',type:'select',options:[['PE','PE 습식 (12µm)'],['PP','PP 건식 (16µm)'],['CCS','세라믹 코팅 (14µm)']],def:'CCS'},
+    {key:'npRatio',label:'N/P 비율',unit:'',min:1.00,max:1.30,step:0.01,def:1.10}
+  ],
+  logs:['분리막 Z-폴딩 장력','비전 기준점 티칭','적층 개시 {layers}매','CCD 정렬 검사','이오나이저 가동','적층체 테이핑','X-ray 정렬 전수검사']},
+{ id:'weld', name:'탭 용접', en:'Ultrasonic Welding', label:'ULTRASONIC WELDER', dur:4,
+  desc:'무지부를 모아 <b>리드탭</b>과 초음파 용접합니다. 에너지가 적층 수 대비 부족·과다하면 접합불량 또는 박 파단으로 걸립니다.',
+  params:[
+    {key:'weldE',label:'용접 에너지',unit:'J',min:15,max:120,step:5,def:55},
+    {key:'weldP',label:'가압력',unit:'MPa',min:0.1,max:0.6,step:0.05,def:0.30}
+  ],
+  logs:['혼/앤빌 점검','무지부 프리폴딩','양극탭 용접 {weldE}J','음극탭 용접 {weldE}J','인장 강도 시험','4단자 저항 측정','보호 테이프']},
+{ id:'fill', name:'전해액 주입·실링', en:'Electrolyte Filling', label:'VACUUM FILLING CHAMBER', dur:5.5,
+  desc:'진공에서 <b>전해액</b>을 주입·함침합니다. 공극률·주액량·진공도로 <b>함침율</b>이 계산되며 95% 미만이면 드라이 스팟 불량입니다.',
+  params:[
+    {key:'elyte',label:'전해액',type:'select',options:[['EC_DMC','1M LiPF₆ EC:DMC'],['TERNARY','1.2M 삼원계+FEC'],['LIFSI','고농도 LiFSI']],def:'TERNARY'},
+    {key:'fillAmt',label:'주액량',unit:'g/Ah',min:1.8,max:5.5,step:0.1,def:3.2},
+    {key:'vacuum',label:'진공도',unit:'kPa',min:1,max:50,step:1,def:10}
+  ],
+  logs:['드라이룸 이슬점 -45°C','파우치 딥드로잉','조립체 삽입·예비실링','챔버 진공 {vacuum}kPa','전해액 정량 주입','가압-진공 함침','1차 열융착 (185°C)']},
+{ id:'form', name:'화성·에이징', en:'Formation & Aging', label:'FORMATION RACK · 512CH', dur:6.5,
+  desc:'첫 충전으로 <b>SEI 피막</b>을 형성합니다. <b>C-rate</b>가 SEI 품질을, <b>컷오프 전압</b>이 안전을 좌우하며 소재 상한을 넘으면 인터록이 중단합니다.',
+  params:[
+    {key:'cRate',label:'화성 충전 속도',unit:'C',min:0.05,max:1.0,step:0.05,def:0.1},
+    {key:'cutoff',label:'컷오프 전압',unit:'V',min:3.0,max:4.5,step:0.05,def:4.2},
+    {key:'agingTemp',label:'에이징 온도',unit:'°C',min:25,max:60,step:1,def:45},
+    {key:'agingDays',label:'에이징 기간',unit:'일',min:1,max:14,step:1,def:3}
+  ],
+  logs:['지그 장착·프로브 접촉','프리차지 (0.02C)','본 화성 {cRate}C','SEI 형성 구간 (0.8V)','컷오프 {cutoff}V','고온 에이징 {agingTemp}°C','OCV 추적','용량 확인 방전']},
+{ id:'pack', name:'디개싱·최종 패킹', en:'Degassing & Packing', label:'DEGAS + FINAL SEAL', dur:5,
+  desc:'화성 가스를 진공 배출하고 최종 실링·절연검사·라벨링 후 <b>완성 셀</b>을 패킹합니다. 잔류 가스·실링 온도가 규격을 벗어나면 걸립니다.',
+  params:[
+    {key:'degasVac',label:'디개싱 진공도',unit:'kPa',min:1,max:30,step:1,def:5},
+    {key:'sealTemp',label:'최종 실링 온도',unit:'°C',min:150,max:220,step:5,def:185},
+    {key:'sealTime',label:'실링 시간',unit:'s',min:1,max:10,step:0.5,def:3}
+  ],
+  logs:['가스포켓 진공 천공','가스 포집 분석','최종 실링 {sealTemp}°C/{sealTime}s','실링부 폭 검사','Hi-Pot 500V 시험','두께·무게 전수','외관 비전 검사','레이저 라벨링','출하 트레이 패킹']}
+];
+
+/* ================= 상태 ================= */
+const V = {};
+STAGES.forEach(s=>s.params.forEach(p=>V[p.key]=p.def));
+let cur=0, phase=0, recipe=null, candidates=[];
+const stageState=STAGES.map(()=>({run:'idle',qc:null}));
+const $=id=>document.getElementById(id);
+const pad=n=>String(n+1).padStart(2,'0');
+const NUMKEYS=[]; STAGES.forEach(s=>s.params.forEach(p=>{if(p.type!=='select')NUMKEYS.push({...p,stage:s.name})}));
+const GOALTXT={energy:'에너지 밀도 최대화',life:'수명 최대화',fast:'급속충전 성능',cost:'저비용 양산',balance:'균형형'};
+
+/* ================= 건조 존별 최적 프로파일 계산 ================= */
+// 전극 두께(로딩/밀도)에 맞춰 잔류NMP를 목표창(250~550ppm)에 넣으면서
+// 피크온도 최소·프로파일 정합(예열<본건조, 서냉<본건조)을 만족하는 존 설정 탐색.
+function optimalDryProfile(S){
+  const thick = (S.loading/1000)/S.density*10000;      // µm, 두꺼울수록 건조 난이도↑
+  const base = {...S};
+  let best=null;
+  const t2s=[120,125,130,135,140], a2s=[9,11,13], times=[5,6,7,8,9];
+  for(const T2 of t2s) for(const A2 of a2s) for(const time of times){
+    const T1=Math.min(T2-15, 90+Math.round((thick-45)/8)*5);  // 예열: 본건조보다 낮게
+    const T3=Math.min(T2-20, 95+Math.round((thick-45)/12)*5);  // 서냉: 더 낮게
+    const cand={...base, dryT1:Math.max(70,T1), dryA1:6, dryT2:T2, dryA2:A2, dryT3:Math.max(60,T3), dryA3:6, dryTime:time};
+    const P=physics(cand);
+    if(P.residNMP>620||P.residNMP<180) continue;     // 목표창 밖
+    if(P.dryPeak>145||P.adhesion<12) continue;
+    // 비용함수: 피크온도(에너지)·시간(생산성) 최소, 잔류는 400 근처 선호
+    const cost=P.dryPeak*0.5 + time*3 + Math.abs(P.residNMP-380)*0.05;
+    if(!best||cost<best.cost) best={cand,cost,P};
+  }
+  if(!best){ // 폴백: 안전한 기본 프로파일
+    return {dryT1:95,dryA1:6,dryT2:135,dryA2:12,dryT3:100,dryA3:6,dryTime:8};
+  }
+  const c=best.cand;
+  return {dryT1:c.dryT1,dryA1:c.dryA1,dryT2:c.dryT2,dryA2:c.dryA2,dryT3:c.dryT3,dryA3:c.dryA3,dryTime:c.dryTime};
+}
+
+/* ================= AI 후보 (레이더 최적 탐색) ================= */
+function optimizeCandidate(goal, capT, seedMat, biasFn){
+  // 그리드 탐색으로 목표 레이더 점수를 최대화하는 레시피 탐색
+  const base={...V, material:seedMat};
+  let best=null;
+  const loadings=[11,13,15,17,19,21,23], denssByMat={
+    NCM811:[3.3,3.45,3.55],NCM622:[3.2,3.35,3.5],LFP:[2.3,2.4,2.5],LCO:[3.7,3.85,3.95]};
+  const npRs=[1.06,1.10,1.14], elytes=goal==='fast'?['LIFSI','TERNARY']:['TERNARY','EC_DMC'];
+  const cRates=goal==='life'?[0.1]:[0.1,0.15];
+  for(const loading of loadings) for(const density of denssByMat[seedMat]) for(const npRatio of npRs)
+  for(const elyte of elytes) for(const cRate of cRates){
+    const cand={...base, loading, density, npRatio, elyte, cRate,
+      material:seedMat, separator:'CCS', cutoff:MAT[seedMat].cutoff,
+      activeRatio:96.5, carbonRatio:2, binderRatio:1.5, solid:52,
+      porosity: Math.round((1-density/(MAT[seedMat].tapDens))*100),
+      cellW:64, cellH:96, burr:12,
+      dryT1:90, dryA1:6, dryT2:132, dryA2:11, dryT3:98, dryA3:6, dryTime:7, coatSpeed:30, coatWidth:300,
+      pressLoad:12, weldE:Math.round(28+base.layers*0.65), weldP:0.3,
+      fillAmt:3.2, vacuum:8, agingTemp:45, agingDays:goal==='life'?5:3,
+      degasVac:5, sealTemp:185, sealTime:3, mixTime:150, mixRPM:1200};
+    // 목표 용량 맞춰 적층 수 역산
+    const area=cand.cellW*cand.cellH/100;
+    let n=Math.round(capT*1e6/(MAT[seedMat].cap*loading*area*2*(cand.activeRatio/100)));
+    cand.layers=Math.max(8,Math.min(64,n-n%2));
+    cand.weldE=Math.round(28+cand.layers*0.65);
+    cand.porosity=Math.round(physics(cand).calcPorosity);
+    // 이 전극(로딩·밀도)에 맞는 건조 존별 최적값 자동 계산
+    Object.assign(cand, optimalDryProfile(cand));
+    // 모든 게이트 통과해야 후보 자격
+    let ok=true; for(let i=0;i<STAGES.length;i++){ if(gateFor(i,cand).gate==='FAIL'){ok=false;break;} }
+    if(!ok) continue;
+    const r=radarScore(cand, goal);
+    const scored = r.score + (biasFn?biasFn(cand,r):0);
+    if(!best||scored>best.scored){ best={cand,r,scored}; }
+  }
+  return best;
+}
+function buildPresetCandidates(goal, capT){
+  const strategies=[
+    {mat:'NCM811', name:'HE-니켈', concept:'에너지밀도 우선'},
+    {mat: goal==='fast'?'NCM622':'LFP', name: goal==='fast'?'패스트-622':'LFP 롱라이프', concept: goal==='fast'?'급속충전':'수명·안전'},
+    {mat:'NCM622', name:'밸런스-622', concept:'균형형'}
+  ];
+  const out=[];
+  strategies.forEach(st=>{
+    const b=optimizeCandidate(goal, capT, st.mat);
+    if(b){ const P=b.r.P;
+      out.push({name:st.name, concept:st.concept, material:st.mat, params:b.cand, radar:b.r.ax, score:b.r.score, minAx:b.r.minAx,
+        pred:{capAh:P.capAh, whkg:P.whkg, cycles:P.cycles, maxCrate:P.maxCrate, safety:P.safety, cellMass:P.cellMass},
+        reason:`${MAT[st.mat].name} 기반, 목표 "${GOALTXT[goal]}"에 맞춰 로딩 ${b.cand.loading}·밀도 ${b.cand.density}·N/P ${b.cand.npRatio.toFixed(2)}로 6축 균형 최적화. 종합 ${b.r.score}점(최저축 ${b.r.minAx}).`});
+    }
+  });
+  // 중복 소재/동일 파라미터 제거 후 점수순
+  return out.sort((a,b)=>b.score-a.score).slice(0,3);
+}
+
+/* ================= AI 프롬프트 (API는 사용자가 나중에) ================= */
+async function aiCandidates(){
+  const goal=$('aiGoal').value, capT=parseFloat($('capTarget').value)||10;
+  const keyspec=NUMKEYS.map(p=>`${p.key}[${p.min}~${p.max}${p.unit?','+p.unit:''}]`).join(', ');
+  const prompt=`리튬이온 파우치셀 셀 설계. 서로 다른 전략 후보 3개를 설계.
+목표:${GOALTXT[goal]} / 용량 약 ${capT}Ah
+material:NCM811|NCM622|LFP|LCO, separator:PE|PP|CCS, elyte:EC_DMC|TERNARY|LIFSI
+수치범위:${keyspec}
+제약: 조성합=100, cutoff≤소재상한(NCM811:4.2,NCM622:4.25,LFP:3.65,LCO:4.3), 밀도≤소재상한, N/P≥1.05, 편면두께≤140µm.
+6축(에너지·안전·수명·급속충전·가성비·제조성) 균형 최적. JSON만 출력:
+{"candidates":[{"name":"","concept":"","material":"","params":{모든key},"pred":{"capAh":0,"whkg":0,"cycles":0},"reason":""}]}`;
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:3000,messages:[{role:'user',content:prompt}]})});
+  const data=await res.json();
+  const text=(data.content||[]).map(c=>c.text||'').join('').replace(/```json|```/g,'').trim();
+  const j=JSON.parse(text);
+  return j.candidates.map(c=>{
+    NUMKEYS.forEach(k=>{let v=+c.params[k.key];if(isNaN(v))v=k.def;c.params[k.key]=Math.min(k.max,Math.max(k.min,v));});
+    ['material','separator','elyte'].forEach(k=>{if(!c.params[k])c.params[k]=V[k];});
+    const r=radarScore(c.params, goal), P=r.P;
+    return {...c, radar:r.ax, score:r.score, minAx:r.minAx,
+      pred:{capAh:P.capAh,whkg:P.whkg,cycles:P.cycles,maxCrate:P.maxCrate,safety:P.safety,cellMass:P.cellMass}};
+  }).sort((a,b)=>b.score-a.score);
+}
+</script>
+
+<script>
+/* ================= 레이더(N각형) SVG ================= */
+function radarSVG(ax, size, opts={}){
+  const cx=size/2, cy=size/2, R=size*0.36, n=AXES.length;
+  const ang=i=>(-Math.PI/2 + i*2*Math.PI/n);
+  const pt=(i,r)=>[cx+Math.cos(ang(i))*R*r, cy+Math.sin(ang(i))*R*r];
+  let g='';
+  // grid rings
+  [0.25,0.5,0.75,1].forEach(r=>{
+    const p=AXES.map((_,i)=>pt(i,r).join(',')).join(' ');
+    g+=`<polygon points="${p}" fill="none" stroke="#26313C" stroke-width="1"/>`;
+  });
+  // spokes + labels
+  AXES.forEach((a,i)=>{
+    const [x,y]=pt(i,1); g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#26313C" stroke-width="1"/>`;
+    if(opts.labels){ const [lx,ly]=pt(i,1.22);
+      g+=`<text x="${lx}" y="${ly}" fill="#8A99A8" font-size="${size*0.052}" font-family="IBM Plex Sans KR" text-anchor="middle" dominant-baseline="middle">${a.label}</text>`;
+      const [vx,vy]=pt(i,1.05);
+    }
+  });
+  // data polygon
+  const dp=AXES.map((a,i)=>pt(i,Math.max(0.02,ax[a.key]/100)).join(',')).join(' ');
+  g+=`<polygon points="${dp}" fill="${opts.fill||'rgba(209,138,79,0.20)'}" stroke="${opts.stroke||'#D18A4F'}" stroke-width="2"/>`;
+  AXES.forEach((a,i)=>{const [x,y]=pt(i,Math.max(0.02,ax[a.key]/100));
+    g+=`<circle cx="${x}" cy="${y}" r="${size*0.014}" fill="${opts.stroke||'#D18A4F'}"/>`;});
+  return `<svg viewBox="0 0 ${size} ${size}" width="100%" height="100%" style="overflow:visible">${g}</svg>`;
+}
+
+/* ================= 후보 카드 ================= */
+function renderCands(){
+  if(!candidates.length){ $('candgrid').innerHTML='<p style="color:var(--bad);font-size:13px">통과 가능한 후보를 찾지 못했습니다. 목표 용량을 조정해 다시 시도하세요.</p>'; return; }
+  $('candgrid').innerHTML=candidates.map((c,i)=>`
+    <div class="cand ${i===0?'top':''}" data-i="${i}" role="button" tabindex="0">
+      <div class="candtop">
+        <div>
+          <div class="tag">CANDIDATE ${String.fromCharCode(65+i)}${i===0?' · 최적':''}</div>
+          <h3>${c.name}</h3>
+          <div class="chem">${MAT[c.params.material].name} · ${c.concept}</div>
+        </div>
+        <div class="score"><b>${c.score}</b><span>SCORE</span></div>
+      </div>
+      <div class="radarwrap">${radarSVG(c.radar,150,{labels:true})}</div>
+      <div class="minirows">
+        <span>용량 <b>${c.pred.capAh.toFixed(1)}Ah</b></span>
+        <span>${Math.round(c.pred.whkg)}Wh/kg</span>
+        <span>${c.pred.cycles}cyc</span>
+        <span>최대 ${c.pred.maxCrate.toFixed(1)}C</span>
+      </div>
+      <div class="why">${c.reason}</div>
+      <button class="btn primary pick">이 조합 선택</button>
+    </div>`).join('');
+  $('candNote').style.display='block';
+  $('candgrid').querySelectorAll('.cand').forEach(el=>{
+    el.onclick=()=>askConfirm(+el.dataset.i);
+    el.onkeydown=e=>{if(e.key==='Enter')askConfirm(+el.dataset.i)};
+  });
+}
+
+function askConfirm(i){
+  const c=candidates[i];
+  document.querySelectorAll('.cand').forEach((e,j)=>e.classList.toggle('sel',j===i));
+  $('mBody').innerHTML=
+    `<div style="display:flex;gap:16px;align-items:center;margin-bottom:14px">
+       <div style="width:130px;height:130px;flex:none">${radarSVG(c.radar,130,{labels:true})}</div>
+       <div style="font-size:12.5px;line-height:1.9">
+         <b style="font-size:14px">${c.name}</b><br>${MAT[c.params.material].name}<br>
+         종합 <b style="color:var(--copper)">${c.score}점</b> · 최저축 ${c.minAx}<br>
+         ${c.pred.capAh.toFixed(1)}Ah / ${Math.round(c.pred.whkg)}Wh/kg / ${c.pred.cycles}cyc
+       </div>
+     </div>
+     활물질 ${c.params.activeRatio}% · 로딩 ${c.params.loading}mg/cm² · 밀도 ${c.params.density}g/cc · 적층 ${c.params.layers}매 · N/P ${(+c.params.npRatio).toFixed(2)}<br><br>
+     확인을 누르면 이 레시피가 전 공정에 적용되고 <b>슬러리 믹싱부터 최종 패킹까지</b> 가상 실험이 시작됩니다.`;
+  $('overlay').classList.add('show');
+  $('mOk').onclick=()=>{$('overlay').classList.remove('show');startExperiment(c);};
+  $('mCancel').onclick=()=>{$('overlay').classList.remove('show');document.querySelectorAll('.cand').forEach(e=>e.classList.remove('sel'));};
+}
+
+$('btnAI').onclick=async()=>{
+  $('btnAI').disabled=true;$('thinking').classList.add('show');$('candgrid').innerHTML='';$('candNote').style.display='none';
+  $('thinkTxt').textContent='물성 조합을 교차 대조하며 6축 최적점을 탐색하는 중…';
+  try{ candidates=await aiCandidates(); if(!candidates.length) throw 0; }
+  catch(e){ candidates=buildPresetCandidates($('aiGoal').value, parseFloat($('capTarget').value)||10); }
+  $('thinking').classList.remove('show');$('btnAI').disabled=false;renderCands();
+};
+$('btnPreset').onclick=()=>{ candidates=buildPresetCandidates($('aiGoal').value, parseFloat($('capTarget').value)||10); renderCands(); };
+
+/* ================= 실험 시작 ================= */
+function startExperiment(c){
+  recipe=c; Object.keys(c.params).forEach(k=>{if(k in V)V[k]=c.params[k];});
+  stageState.forEach(s=>{s.run='idle';s.qc=null;});
+  phase=1;cur=0;
+  $('lsLot').textContent='PC-'+Math.random().toString(36).slice(2,8).toUpperCase();
+  $('lsStatus').textContent='RUNNING';$('lsStatus').style.color='var(--warn)';
+  $('recipeName').textContent=c.name;
+  setPhaseUI();renderRail();renderStage();setScene(cur+1);
+}
+function setPhaseUI(){
+  ['ph0','ph1','ph2'].forEach((id,i)=>{const el=$(id);el.classList.toggle('active',i===phase);el.classList.toggle('done',i<phase);});
+  $('scrDesign').classList.toggle('active',phase===0);
+  $('scrExp').classList.toggle('active',phase===1);
+  $('scrReport').classList.toggle('active',phase===2);
+  $('steprail').classList.toggle('show',phase===1);
+  $('twinStage').textContent=phase===0?'DESIGN':phase===2?'COMPLETE':`STAGE ${pad(cur)}/${String(STAGES.length).padStart(2,'0')}`;
+  $('stagewrap').scrollTop=0;
+}
+
+/* ================= 실험 화면 ================= */
+function renderRail(){
+  $('steprail').innerHTML=STAGES.map((s,i)=>{
+    const st=stageState[i], locked=i>0&&stageState[i-1].run!=='pass';
+    return `<button class="step ${i===cur?'active':''} ${st.run==='pass'?'done':''} ${st.run==='fail'?'failed':''} ${locked&&i!==cur?'locked':''}" data-i="${i}">
+      <span class="no">${st.run==='pass'?'✓':st.run==='fail'?'✕':pad(i)}</span><span class="nm">${s.name}</span></button>`;
+  }).join('');
+  $('steprail').querySelectorAll('.step').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.i; if(i>0&&stageState[i-1].run!=='pass')return; gotoStage(i);});
+}
+function renderStage(){
+  const s=STAGES[cur],st=stageState[cur];
+  $('stIdx').textContent=pad(cur)+' /'+String(STAGES.length).padStart(2,'0');
+  $('stName').textContent=s.name;$('stEn').textContent=s.en;$('stDesc').innerHTML=s.desc;$('sceneLabel').textContent=s.label;
+  $('paramgrid').innerHTML=s.params.map(p=>{
+    const aiSet=recipe&&(p.key in recipe.params);
+    if(p.type==='select') return `<div class="pcard ${aiSet?'aiSet':''}"><div class="plabel"><span class="nm">${p.label}</span>${aiSet?'<span class="aitag">AI SET</span>':''}</div>
+      <select data-k="${p.key}">${p.options.map(o=>`<option value="${o[0]}" ${V[p.key]===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div>`;
+    return `<div class="pcard ${aiSet?'aiSet':''}"><div class="plabel"><span class="nm">${p.label}</span><span>${aiSet?'<span class="aitag">AI&nbsp;</span>':''}<span class="unit">${p.unit||''}</span></span></div>
+      <div class="valrow"><input type="range" data-k="${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${V[p.key]}">
+      <input type="number" data-k="${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${V[p.key]}"></div></div>`;
+  }).join('');
+  $('paramgrid').querySelectorAll('input,select').forEach(el=>{
+    el.oninput=()=>{const k=el.dataset.k;V[k]=el.tagName==='SELECT'?el.value:parseFloat(el.value)||0;
+      $('paramgrid').querySelectorAll(`[data-k="${k}"]`).forEach(t=>{if(t!==el)t.value=V[k]});refresh();};
+  });
+  renderOptBar(s);
+  $('qctable').classList.remove('show');$('qcbody').innerHTML='';
+  $('runProg').style.width=st.run==='pass'?'100%':'0%';
+  $('console').innerHTML='<div><span class="t">[SYS]</span>레시피 로드 완료. 실행 대기 중…</div>';
+  setRunState(st.run==='pass'?'pass':st.run==='fail'?'fail':'idle');
+  if(st.run==='pass'&&st.qc)showQC(st.qc);
+  $('btnRun').disabled=false;$('btnRun').textContent=st.run==='idle'?'▶ 공정 실행':'↻ 재실행';
+  $('btnPrev').disabled=cur===0;$('btnNext').disabled=st.run!=='pass';
+  $('btnNext').textContent=cur===STAGES.length-1?'✓ 실험 완료 — 최종 리포트':'다음 공정 →';
+  refresh();
+}
+/* ================= 스테이지별 AI 최적값 계산 ================= */
+const STAGE_OPT = {
+  dry: { label:'⚡ AI 건조 프로파일 최적화', keys:['dryT1','dryA1','dryT2','dryA2','dryT3','dryA3','dryTime'],
+    hint:'현재 전극 두께에 맞춰 존별 온도·풍속·시간을 자동 산출',
+    fn:()=>optimalDryProfile(V) }
+};
+function renderOptBar(s){
+  const old=$('aiOptBar'); if(old)old.remove();
+  const cfg=STAGE_OPT[s.id]; if(!cfg)return;
+  const bar=document.createElement('div');
+  bar.id='aiOptBar'; bar.className='optbar';
+  bar.innerHTML=`<div class="optxt"><b>${cfg.label}</b><span>${cfg.hint}</span></div><button class="btn ion" id="btnOpt">최적값 계산·적용</button>`;
+  $('paramgrid').parentNode.insertBefore(bar, $('paramgrid'));
+  $('btnOpt').onclick=()=>{
+    const res=cfg.fn(); Object.assign(V,res);
+    // 입력 UI 갱신
+    Object.keys(res).forEach(k=>{$('paramgrid').querySelectorAll(`[data-k="${k}"]`).forEach(t=>t.value=V[k]);});
+    const P=physics(V);
+    $('btnOpt').textContent='✓ 적용됨 — 잔류 '+P.residNMP+'ppm';
+    setTimeout(()=>{$('btnOpt').textContent='최적값 계산·적용';},2200);
+    refresh(); if(window.setScene)setScene(cur+1);
+  };
+}
+
+function refresh(){
+  // 실시간 게이트 판정 표시
+  const {gate,items}=gateFor(cur,V);
+  $('fbbox').innerHTML=items.map(c=>`<div class="fb ${c.lv}"><div class="dot"></div><div class="txt"><b>${c.txt}</b>${c.detail?`<div class="det">${c.detail}</div>`:''}</div></div>`).join('');
+  $('gateBadge').className='gatebadge '+(gate==='FAIL'?'fail':'pass');
+  $('gateBadge').textContent=gate==='FAIL'?'⚠ 현재 값 — 통과 불가':'✓ 현재 값 — 통과 가능';
+  // 텔레메트리 실계산
+  const P=physics(V), r=radar(V).ax;
+  $('telCap').innerHTML=P.capAh.toFixed(2)+'<small>Ah</small>';
+  $('telWhkg').innerHTML=Math.round(P.whkg)+'<small>Wh/kg</small>';
+  $('telV').innerHTML=MAT[V.material].v.toFixed(2)+'<small>V</small>';
+  $('telN').innerHTML=(V.layers*2+1)+'<small>층</small>';
+  const goal = recipe? ($('aiGoal').value):'balance';
+  const sc=radarScore(V, $('aiGoal').value).score;
+  $('telQtxt').textContent=sc+' / 100';$('qfill').style.width=sc+'%';
+  $('miniRadar').innerHTML=radarSVG(r,132,{labels:true});
+  if(window.updateSceneParams)updateSceneParams();
+}
+function gotoStage(i){cur=i;renderRail();renderStage();setScene(cur+1);$('stagewrap').scrollTop=0;}
+$('btnPrev').onclick=()=>{if(cur>0)gotoStage(cur-1);};
+$('btnNext').onclick=()=>{if(cur<STAGES.length-1)gotoStage(cur+1);else showReport();};
+
+function setRunState(s){const el=$('runState');el.className='st '+(s==='running'?'run':s==='pass'?'pass':s==='fail'?'fail':'');
+  el.textContent={idle:'IDLE',running:'RUNNING',pass:'PASS',fail:'FAIL'}[s];}
+function log(line,cls){const c=$('console');const d=new Date();
+  const t=`${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+  c.insertAdjacentHTML('beforeend',`<div><span class="t">[${t}]</span><span class="${cls||''}">${line}</span></div>`);c.scrollTop=c.scrollHeight;}
+
+/* QC 측정 (물리값 그대로 표시) */
+function qcMeasure(i){
+  const P=physics(V),m=MAT[V.material],rows=[];const R=(k,v,unit,spec,pass)=>rows.push({k,v,unit,spec,pass});
+  switch(STAGES[i].id){
+    case 'mix':R('슬러리 점도',P.viscosity.toLocaleString(),'cP','2,500–16,000',P.viscOK);
+      R('조성 합계',P.compSum,'%','100.0',Math.abs(P.compSum-100)<0.01);break;
+    case 'coat':R('편면 도막 두께',P.coatThick.toFixed(0),'µm','≤ 140',P.coatThick<=140);
+      R('면적당 용량',P.areaCap.toFixed(2),'mAh/cm²','설계값',true);break;
+    case 'dry':R('잔류 NMP',P.residNMP.toLocaleString(),'ppm','≤ 800',P.residNMP<=800);
+      R('접착력',P.adhesion.toFixed(1),'gf/mm','≥ 12',P.adhesion>=12);break;
+    case 'press':R('전극 밀도',V.density.toFixed(2),'g/cc',`≤ ${m.dRange[1]}`,V.density<=m.dRange[1]);
+      R('실제 공극률',P.calcPorosity.toFixed(0),'%','≥ 18',P.calcPorosity>=18);break;
+    case 'notch':R('절단 버',V.burr.toFixed(0),'µm',`≤ ${SEP[V.separator].th}`,V.burr<=SEP[V.separator].th);
+      R('치수',`${V.cellW}×${V.cellH}`,'mm','±0.1',true);break;
+    case 'stack':R('N/P 비율',V.npRatio.toFixed(2),'','≥ 1.05',V.npRatio>=1.05);
+      R('적층 매수',`${V.layers}/${V.layers+1}`,'매','설계값',true);break;
+    case 'weld':{const need=28+V.layers*0.65,res=0.22+Math.abs(V.weldE-need)*0.014;
+      R('접합 저항',res.toFixed(2),'mΩ','≤ 0.60',res<=0.6);
+      R('필요 에너지',Math.round(need),'J',`실제 ${V.weldE}J`,Math.abs(V.weldE-need)<=30);break;}
+    case 'fill':{const wet=Math.min(99.5,104-V.vacuum*0.55-(P.calcPorosity<22?15:0)-(V.fillAmt<2.6?10:0));
+      R('함침율',wet.toFixed(0),'%','≥ 95',wet>=95);R('주액량',V.fillAmt.toFixed(1),'g/Ah','2.8–4.2',V.fillAmt>=2.8&&V.fillAmt<=4.2);break;}
+    case 'form':R('초기 쿨롱효율',P.ice.toFixed(1),'%','≥ 88',P.ice>=88);
+      R('컷오프 전압',V.cutoff.toFixed(2),'V',`≤ ${m.cutoff}`,V.cutoff<=m.cutoff);
+      R('예상 수명',P.cycles,'cyc','—',true);break;
+    case 'pack':{const gas=V.degasVac<=10?0.3:0.6+(V.degasVac-10)*0.14;
+      R('잔류 가스',gas.toFixed(2),'cc','≤ 0.8',gas<=0.8);
+      R('실링 온도',V.sealTemp,'°C','175–195',V.sealTemp>=170&&V.sealTemp<=200);
+      R('절연 내압','통과','','500V',true);break;}
+  }
+  return rows;
+}
+function showQC(rows){$('qcbody').innerHTML=rows.map(r=>`<tr><td>${r.k}</td><td class="v">${r.v} ${r.unit}</td><td>${r.spec}</td><td class="${r.pass?'pass':'fail'}">${r.pass?'PASS':'FAIL'}</td></tr>`).join('');$('qctable').classList.add('show');}
+
+let running=false;
+$('btnRun').onclick=async()=>{
+  if(running)return;
+  // 실행 전 게이트 선판정 — 통과 불가면 실행 자체를 막고 이유 표시
+  const pre=gateFor(cur,V);
+  const s=STAGES[cur],st=stageState[cur];
+  running=true;st.run='running';setRunState('running');
+  $('btnRun').disabled=true;$('btnNext').disabled=true;$('qctable').classList.remove('show');
+  $('paramgrid').querySelectorAll('.pcard').forEach(p=>p.classList.add('disabled'));
+  $('console').innerHTML='';log('공정 시퀀스 시작 — '+s.label);
+  if(window.setRunBoost)setRunBoost(true);
+  const dur=s.dur*1000,t0=performance.now();
+  const lines=s.logs.map(l=>l.replace(/\{(\w+)\}/g,(_,k)=>V[k]));
+  let li=0;
+  // FAIL이면 문제 지점에서 로그 중단
+  const failStop = pre.gate==='FAIL' ? 0.55+Math.random()*0.25 : 1;
+  await new Promise(res=>{(function tick(){
+    const el=performance.now()-t0,pr=Math.min(100,el/dur*100);
+    $('runProg').style.width=(pr*failStop)+'%';
+    const want=Math.floor(pr/100*lines.length*failStop);
+    while(li<want&&li<lines.length)log(lines[li++]);
+    if(pr<100)requestAnimationFrame(tick);else res();
+  })();});
+  if(window.setRunBoost)setRunBoost(false);
+  const qc=qcMeasure(cur);
+  if(pre.gate==='FAIL'){
+    st.run='fail';setRunState('fail');
+    $('runProg').style.width=(100*failStop)+'%';
+    log('◼ 공정 중단 — 규격 이탈 감지','er');
+    pre.items.filter(x=>x.lv==='bad').forEach(b=>{ log('✕ '+b.txt.replace(/<[^>]+>/g,''),'er'); if(b.detail)log('   → '+b.detail.replace(/<[^>]+>/g,''),'wr'); });
+    showQC(qc);
+    $('btnRun').textContent='↻ 값 수정 후 재실행';$('btnRun').disabled=false;
+  }else{
+    st.run='pass';st.qc=qc;setRunState('pass');
+    log('✓ 전 시퀀스 완료. QC 전 항목 규격 만족.','ok');
+    showQC(qc);
+    $('btnRun').textContent='↻ 재실행';$('btnRun').disabled=false;$('btnNext').disabled=false;
+  }
+  $('paramgrid').querySelectorAll('.pcard').forEach(p=>p.classList.remove('disabled'));
+  renderRail();running=false;
+};
+
+/* ================= 리포트 ================= */
+function showReport(){
+  phase=2;setPhaseUI();setScene(0);
+  $('lsStatus').textContent='COMPLETE';$('lsStatus').style.color='var(--ion)';
+  const P=physics(V),m=MAT[V.material],r=radar(V).ax,sc=radarScore(V,$('aiGoal').value).score;
+  const grade=sc>=85?'A':sc>=70?'B':sc>=50?'C':'D';
+  const gradeTxt={A:'양산 적합',B:'조건 보완 권장',C:'재설계 필요',D:'불량 위험'}[grade];
+  $('scrReport').innerHTML=`<div class="report">
+    <h2>최종 셀 리포트</h2>
+    <div class="lot">LOT ${$('lsLot').textContent} · RECIPE ${recipe?recipe.name:'—'}</div>
+    <div class="repgrid">
+      <div>
+        <div style="display:flex;gap:22px;align-items:center;margin-bottom:18px">
+          <div class="grade">${grade}</div>
+          <div style="color:var(--muted);font-size:13px;line-height:1.7">종합 <b style="color:var(--text)">${sc}점</b> · ${gradeTxt}<br>전 ${STAGES.length}개 공정 통과 · 가상 실험 완료</div>
+        </div>
+        <div class="specs">
+          <div class="sp"><div class="k">화학계</div><div class="v" style="font-size:14px">${m.name}</div></div>
+          <div class="sp"><div class="k">셀 용량</div><div class="v" style="color:var(--copper-glow)">${P.capAh.toFixed(2)} Ah</div></div>
+          <div class="sp"><div class="k">에너지밀도</div><div class="v">${Math.round(P.whkg)} Wh/kg</div></div>
+          <div class="sp"><div class="k">예상 수명</div><div class="v">${P.cycles} cyc</div></div>
+          <div class="sp"><div class="k">최대 충전율</div><div class="v">${P.maxCrate.toFixed(1)} C</div></div>
+          <div class="sp"><div class="k">셀 질량</div><div class="v">${Math.round(P.cellMass)} g</div></div>
+        </div>
+      </div>
+      <div class="repradar"><div style="font-size:11px;color:var(--dim);font-family:var(--mono);letter-spacing:1px;margin-bottom:8px">6-AXIS PROFILE</div>${radarSVG(r,190,{labels:true})}</div>
+    </div>
+    <table><thead><tr><th>공정</th><th>대표 검사</th><th>측정값</th><th>판정</th></tr></thead><tbody>
+      ${STAGES.map((s,i)=>{const q=stageState[i].qc,rr=q&&q[0];
+        return `<tr><td>${pad(i)} ${s.name}</td><td>${rr?rr.k:'—'}</td><td class="v">${rr?rr.v+' '+rr.unit:'—'}</td><td class="pass">PASS</td></tr>`;}).join('')}
+    </tbody></table>
+    <div style="display:flex;gap:10px;margin-top:22px">
+      <button class="btn primary big" id="btnRestart">⚡ 새 설계 시작</button>
+      <button class="btn ghost" id="btnBackLine">← 공정 라인으로</button>
+    </div></div>`;
+  $('btnRestart').onclick=()=>{phase=0;recipe=null;candidates=[];$('candgrid').innerHTML='';$('candNote').style.display='none';
+    $('lsStatus').textContent='DESIGN';$('lsStatus').style.color='var(--ion)';$('lsLot').textContent='—';setPhaseUI();setScene(0);};
+  $('btnBackLine').onclick=()=>{phase=1;setPhaseUI();gotoStage(STAGES.length-1);};
+}
+</script>
+
+<script>
+/* ================= THREE.JS — 정교화 ================= */
+let scene,camera,renderer,group,clock,sceneUpdate=()=>{},boost=1;
+const C={copper:0xC77B3B,copperL:0xE0A060,alu:0xC2CED9,aluD:0x8896A3,dark:0x232B33,darker:0x161C22,
+  sep:0xEDF1F5,ion:0x3EDB9C,steel:0x6B7883,steelD:0x424D57,pouch:0xAAB8C4,gold:0xD9B25A,red:0xE8695E,heat:0xE89A4C};
+function M(c,o={}){return new THREE.MeshStandardMaterial({color:c,roughness:o.r??0.5,metalness:o.m??0.5,transparent:o.t!=null,opacity:o.t??1,emissive:o.e??0x000000,emissiveIntensity:o.ei??0.7,side:o.side||THREE.FrontSide})}
+function setRunBoost(on){boost=on?2.6:1;}
+function roller(len,rad,segs){const g=new THREE.Group();
+  const cyl=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,len,segs||36),M(C.steel,{m:.9,r:.25}));cyl.rotation.z=Math.PI/2;g.add(cyl);
+  [-1,1].forEach(s=>{const cap=new THREE.Mesh(new THREE.CylinderGeometry(rad*1.08,rad*1.08,len*0.06,segs||36),M(C.steelD,{m:.9,r:.3}));cap.rotation.z=Math.PI/2;cap.position.x=s*len/2;g.add(cap);});
+  return {g,cyl};}
+function frameBox(w,h,d,c){const g=new THREE.Group();const t=0.08;
+  const mk=(x,y,z,sx,sy,sz)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),M(c||C.steelD,{m:.6,r:.4}));b.position.set(x,y,z);g.add(b);};
+  [[-w/2,0,0,t,h,d],[w/2,0,0,t,h,d]].forEach(a=>mk(...a));
+  [[0,h/2,0,w,t,d],[0,-h/2,0,w,t,d]].forEach(a=>mk(...a));
+  return g;}
+
+function init3D(){
+  const box=$('canvas3d');
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x0A0E12);scene.fog=new THREE.Fog(0x0A0E12,10,26);
+  camera=new THREE.PerspectiveCamera(40,box.clientWidth/box.clientHeight,.1,100);
+  camera.position.set(0,2.4,7.6);camera.lookAt(0,.1,0);
+  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(box.clientWidth,box.clientHeight);box.insertBefore(renderer.domElement,box.firstChild);
+  renderer.shadowMap.enabled=false;
+  scene.add(new THREE.AmbientLight(0x8DA0B2,.55));
+  const key=new THREE.DirectionalLight(0xFFF2E2,1.15);key.position.set(5,7,6);scene.add(key);
+  const fill=new THREE.DirectionalLight(0x6FA8FF,.3);fill.position.set(-6,2,3);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0x3EDB9C,.4);rim.position.set(-4,4,-6);scene.add(rim);
+  const cu=new THREE.PointLight(0xC77B3B,.5,18);cu.position.set(0,-2,5);scene.add(cu);
+  const grid=new THREE.GridHelper(30,30,0x223039,0x161E25);grid.position.y=-2.0;scene.add(grid);
+  clock=new THREE.Clock();
+  addEventListener('resize',()=>{camera.aspect=box.clientWidth/box.clientHeight;camera.updateProjectionMatrix();renderer.setSize(box.clientWidth,box.clientHeight);});
+  setScene(0);
+  (function loop(){requestAnimationFrame(loop);const t=clock.getElapsedTime()*boost;
+    if(group)group.rotation.y=Math.sin(t*.2)*.22;sceneUpdate(t);renderer.render(scene,camera);})();
+}
+function clearGroup(){if(group){scene.remove(group);group.traverse(o=>{o.geometry&&o.geometry.dispose&&o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(mm=>mm.dispose&&mm.dispose());}});}group=new THREE.Group();scene.add(group);}
+
+/* 완성 셀 (탭·실링·엠보 디테일) */
+function buildCell(scale){const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,2.9,.5),M(C.pouch,{m:.7,r:.32}));
+  const emboss=new THREE.Mesh(new THREE.BoxGeometry(1.75,2.5,.54),M(0x93A2AF,{m:.6,r:.4}));
+  const seal=new THREE.Mesh(new THREE.BoxGeometry(2.42,3.15,.14),M(0x8A98A5,{m:.55,r:.5}));
+  const tabA=new THREE.Mesh(new THREE.BoxGeometry(.46,.55,.05),M(C.alu,{m:.95,r:.15}));tabA.position.set(-.5,1.72,0);
+  const tabC=new THREE.Mesh(new THREE.BoxGeometry(.46,.55,.05),M(C.copperL,{m:.95,r:.2}));tabC.position.set(.5,1.72,0);
+  g.add(seal,body,emboss,tabA,tabC);g.scale.setScalar(scale||1);return g;}
+
+/* 적층 스택 헬퍼 (양극/분리막/음극 색상 구분) */
+function makeStack(N,ax,ay,az,lay){const g=new THREE.Group();const layers=[];
+  const th=lay||0.05;
+  for(let i=0;i<N;i++){const kind=i%2;
+    const mtl = kind? M(C.sep,{r:.85,m:0}) : (Math.floor(i/2)%2? M(0x2A333D,{r:.4,m:.5}) : M(C.copper,{r:.35,m:.6}));
+    const l=new THREE.Mesh(new THREE.BoxGeometry(ax,th,az),mtl);
+    l.position.y=ay+i*th*1.06;layers.push(l);g.add(l);}
+  return {g,layers,top:ay+N*th*1.06};}
+
+const SCENES=[
+/* 0 히어로 */ ()=>{
+  const cell=buildCell(1);group.add(cell);group.position.y=.15;
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(2.4,.012,8,90),M(C.ion,{e:C.ion,ei:.9,t:.45,m:0}));halo.rotation.x=Math.PI/2;halo.position.y=-1.7;group.add(halo);
+  const ions=[];const ig=new THREE.Group();
+  for(let i=0;i<22;i++){const io=new THREE.Mesh(new THREE.SphereGeometry(.035,7,7),M(C.ion,{e:C.ion,ei:1.3}));
+    io.userData={a:Math.random()*6.28,r:1.5+Math.random()*.9,y:-1.4+Math.random()*2.8,s:.3+Math.random()*.5};ions.push(io);ig.add(io);}
+  group.add(ig);
+  sceneUpdate=t=>{cell.rotation.y=t*.5;halo.rotation.z=t*.3;
+    ions.forEach(io=>{const u=io.userData;u.a+=.012*u.s*boost;io.position.set(Math.cos(u.a)*u.r,u.y+Math.sin(t+u.a)*.1,Math.sin(u.a)*u.r*.35);});};
+},
+/* 1 믹싱 — 이중 유성 교반 + 볼텍스 */ ()=>{
+  const tank=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.5,2.5,48,1,true),M(0x9AACBB,{t:.16,m:.15,r:.1}));
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(1.54,.06,10,48),M(C.steelD,{m:.8}));rim.rotation.x=Math.PI/2;rim.position.y=1.25;
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.75,.28,48),M(C.steelD,{m:.6,r:.4}));base.position.y=-1.3;
+  const slurry=new THREE.Mesh(new THREE.CylinderGeometry(1.44,1.44,1.4,48),M(0x1C2229,{r:.35,m:.5}));slurry.position.y=-.45;
+  const head=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.35,24),M(C.steel,{m:.85,r:.3}));head.position.y=1.55;
+  const shaft1=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,3.2,14),M(C.steel));shaft1.position.set(-.45,.4,0);
+  const shaft2=shaft1.clone();shaft2.position.x=.45;
+  const disperser=new THREE.Group();
+  for(let i=0;i<2;i++){const teeth=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.12,18),M(C.steelD,{m:.9,r:.2}));teeth.position.y=-.7+i*.35;disperser.add(teeth);}
+  disperser.position.set(-.45,0,0);
+  const anchor=new THREE.Group();
+  const abar=new THREE.Mesh(new THREE.TorusGeometry(1.15,.045,8,32,Math.PI),M(C.steel,{m:.85}));abar.rotation.x=Math.PI/2;abar.position.set(.45,-.8,0);anchor.add(abar);
+  anchor.position.set(0,0,0);
+  const parts=[];const pg=new THREE.Group();
+  for(let i=0;i<70;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.04,6,6),M(i%3?C.copper:0x0E1114,{e:i%3?C.copper:0,ei:.3}));
+    p.userData={r:.15+Math.random()*1.25,a:Math.random()*6.28,y:-1.05+Math.random()*1.0,s:.5+Math.random()};parts.push(p);pg.add(p);}
+  group.add(tank,rim,base,slurry,head,shaft1,shaft2,disperser,anchor,pg);group.position.y=.15;
+  sceneUpdate=t=>{const spd=(V.mixRPM/1200)*boost;disperser.rotation.y=t*7*spd;anchor.rotation.y=-t*1.4*spd;
+    parts.forEach(p=>{const u=p.userData;u.a+=.045*spd*u.s;const rr=u.r*(1+0.12*Math.sin(t*2));p.position.set(-.05+Math.cos(u.a)*rr,u.y+Math.sin(t*2.5+u.r*7)*.05,Math.sin(u.a)*rr);});};
+},
+/* 2 코팅 — 웹이 코터 설비(언와인더→코팅헤드 인클로저→건조터널→리와인더)를 통과 */ ()=>{
+  // 설비 베이스 프레임
+  const baseFrame=new THREE.Mesh(new THREE.BoxGeometry(7.4,.3,2.4),M(C.steelD,{m:.5,r:.55}));baseFrame.position.y=-1.35;group.add(baseFrame);
+  const legs=[[-3.2,0],[3.2,0]];legs.forEach(([x])=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.25,1.0,2.0),M(C.steelD,{m:.5,r:.6}));l.position.set(x,-1.9,0);group.add(l);});
+
+  // 언와인더 (좌) — 원단 롤 큼직하게
+  const unwind=roller(1.9,.62,36);unwind.g.position.set(-3.0,-.5,0);
+  const unwHub=new THREE.Mesh(new THREE.CylinderGeometry(.66,.66,1.95,36),M(C.copper,{m:.4,r:.5}));unwHub.rotation.z=Math.PI/2;unwHub.position.set(-3.0,-.5,0);
+  // 리와인더 (우)
+  const rewind=roller(1.9,.6,36);rewind.g.position.set(3.05,-.5,0);
+  // 가이드/백업 롤
+  const g1=roller(1.7,.18,20);g1.g.position.set(-1.7,-.15,0);
+  const backup=roller(1.8,.5,40);backup.g.position.set(-.35,-.55,0);   // 코팅헤드 하부 백업롤
+  const g2=roller(1.7,.18,20);g2.g.position.set(1.5,-.15,0);
+  group.add(unwind.g,unwHub,rewind.g,g1.g,backup.g,g2.g);
+
+  // ── 코팅 헤드 인클로저 (하우징) ──
+  const housing=new THREE.Group();
+  const hFrame=frameBox(1.7,1.9,1.9,C.steel);            // 앞뒤 개방 프레임
+  const hTop=new THREE.Mesh(new THREE.BoxGeometry(1.7,.12,1.9),M(C.steel,{m:.7,r:.35}));hTop.position.y=.95;
+  const hBackPanel=new THREE.Mesh(new THREE.BoxGeometry(1.68,1.9,.1),M(0x2C3640,{m:.4,r:.5,t:.9}));hBackPanel.position.z=-.92;
+  housing.add(hFrame,hTop,hBackPanel);housing.position.set(-.35,.15,0);group.add(housing);
+  // 슬롯다이 헤드 (하우징 내부, 백업롤 향해)
+  const dieBody=new THREE.Mesh(new THREE.BoxGeometry(.62,.85,1.55),M(C.steel,{m:.8,r:.25}));dieBody.position.set(-.05,.5,0);
+  const dieWedge=new THREE.Mesh(new THREE.CylinderGeometry(.02,.16,.5,3),M(0x2A333D,{m:.6}));dieWedge.rotation.z=-Math.PI/2;dieWedge.position.set(-.4,.18,0);
+  const feed=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,1.0,12),M(C.steel,{m:.8}));feed.position.set(.3,1.05,0);feed.rotation.z=.6;
+  const pump=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,.4),M(C.copper,{m:.5,r:.4}));pump.position.set(.55,1.4,.6);
+  housing.add(dieBody,dieWedge,feed,pump);
+  // 슬러리 비드 (다이-웹 접점)
+  const bead=new THREE.Mesh(new THREE.BoxGeometry(.1,.14,1.4),M(0x323C44,{r:.4,e:0x0C0F12}));bead.position.set(-.45,-.05,0);housing.add(bead);
+
+  // ── 건조 터널 (코팅 직후, 우측) ──
+  const tunnel=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.0,1.9),M(0x3A4650,{t:.25,m:.25,r:.45}));tunnel.position.set(1.5,.25,0);group.add(tunnel);
+  const tHeat=[];const thg=new THREE.Group();
+  for(let i=0;i<12;i++){const h=new THREE.Mesh(new THREE.SphereGeometry(.04,6,6),M(C.heat,{e:0xE8794C,ei:.9,t:.55}));h.userData={x:.7+Math.random()*1.6,y:Math.random(),s:.5+Math.random()};tHeat.push(h);thg.add(h);}
+  group.add(thg);
+
+  // ── 웹 경로: 언와인더→(맨박)→코팅헤드→(코팅됨)→건조터널→리와인더 ──
+  const bareFoil=new THREE.Mesh(new THREE.BoxGeometry(2.6,.028,1.5),M(C.alu,{m:.92,r:.2}));bareFoil.position.set(-1.9,-.18,0);group.add(bareFoil);
+  const coatedWeb=new THREE.Mesh(new THREE.BoxGeometry(4.3,.028,1.5),M(C.alu,{m:.9,r:.22}));coatedWeb.position.set(.9,-.18,0);group.add(coatedWeb);
+  // 코팅층 (백업롤~리와인더 구간, 로딩량 비례 두께)
+  const coat=new THREE.Mesh(new THREE.BoxGeometry(3.9,.05,1.36),M(0x232A31,{r:.5,m:.3}));coat.position.set(1.05,-.13,0);group.add(coat);
+
+  group.position.y=.05;
+  let uv=0;
+  sceneUpdate=t=>{const sp=(V.coatSpeed/30)*2*boost;uv+=sp*0.02;
+    unwind.cyl.rotation.x=uv;unwHub.rotation.x=uv;rewind.cyl.rotation.x=uv;
+    g1.cyl.rotation.x=uv*3;g2.cyl.rotation.x=uv*3;backup.cyl.rotation.x=uv*1.4;
+    const th=Math.max(.3,Math.min(2.4,V.loading/16*1.05));coat.scale.y=th;coat.position.y=-.155+th*.025;
+    bead.material.emissiveIntensity=.4+Math.sin(t*7)*.25;
+    tHeat.forEach(h=>{const u=h.userData;const yy=((u.y+t*.5*u.s)%1)-.2;h.position.set(u.x,-.15+yy,(Math.random()-.5)*.3+ (h.position.z||0)*0);h.material.opacity=.5*(1-yy);});
+  };
+},
+/* 3 건조 — 3챔버 개별 온도·풍속 시각화 (Zone1 예열/Zone2 본건조/Zone3 서냉) */ ()=>{
+  const baseFrame=new THREE.Mesh(new THREE.BoxGeometry(7.0,.26,2.2),M(C.steelD,{m:.5,r:.55}));baseFrame.position.y=-1.2;group.add(baseFrame);
+  // 관통 웹
+  const web=new THREE.Mesh(new THREE.BoxGeometry(7.2,.05,1.4),M(0x232A31,{r:.5,m:.3}));web.position.y=-.55;group.add(web);
+
+  const tempColor=T=>{ // 온도→색 (파랑 60°C ~ 빨강 160°C)
+    const k=Math.max(0,Math.min(1,(T-60)/100));
+    return new THREE.Color(0.25+0.75*k, 0.35+0.25*(1-Math.abs(k-0.5)*2), 0.55*(1-k));
+  };
+  const zones=[
+    {x:-2.15,tk:'dryT1',ak:'dryA1',lbl:'Z1'},
+    {x:0,    tk:'dryT2',ak:'dryA2',lbl:'Z2'},
+    {x:2.15, tk:'dryT3',ak:'dryA3',lbl:'Z3'}
+  ];
+  const chambers=[];
+  zones.forEach(z=>{
+    const g=new THREE.Group();g.position.set(z.x,.15,0);
+    // 챔버 외벽 (반투명, 온도색)
+    const shell=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.5,1.9),M(0x3A4650,{t:.2,m:.25,r:.45}));
+    // 상부 덕트
+    const duct=new THREE.Mesh(new THREE.BoxGeometry(1.6,.35,1.4),M(C.steelD,{m:.55,r:.4}));duct.position.y=1.0;
+    const stack=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.6,16),M(C.steelD,{m:.6}));stack.position.set(0,1.5,0);
+    // 상하 노즐 뱅크
+    const noz=[];[-.55,.55].forEach(sy=>{for(let i=0;i<5;i++){const n=new THREE.Mesh(new THREE.ConeGeometry(.07,.18,10),M(C.steel,{m:.7}));n.position.set(-.7+i*.35,sy,0);n.rotation.x=sy>0?Math.PI:0;g.add(n);noz.push(n);}});
+    // 온도 표시등
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.11,12,12),M(0xffffff,{e:0xff5522,ei:1.2}));lamp.position.set(0,.62,.98);
+    // 존내 열풍 파티클
+    const heat=[];const hg=new THREE.Group();
+    for(let i=0;i<16;i++){const h=new THREE.Mesh(new THREE.SphereGeometry(.04,6,6),M(C.heat,{e:0xE8794C,ei:1,t:.6}));
+      h.userData={x:-.75+Math.random()*1.5,y:-.6+Math.random()*1.2,z:(Math.random()-.5)*1.0,s:.4+Math.random()};heat.push(h);hg.add(h);}
+    g.add(shell,duct,stack,lamp,hg);group.add(g);
+    chambers.push({g,shell,lamp,heat,...z});
+  });
+  group.position.y=.05;
+  sceneUpdate=t=>{
+    chambers.forEach(c=>{
+      const T=V[c.tk]||100, A=V[c.ak]||6;
+      const col=tempColor(T);
+      c.shell.material.color.copy(col); c.shell.material.emissive.copy(col); c.shell.material.emissiveIntensity=0.12+(T-60)/100*0.25;
+      c.lamp.material.emissive.copy(col); c.lamp.material.emissiveIntensity=0.6+(T-60)/100*1.2;
+      const spd=(A/8)*(0.6+(T-60)/120);   // 풍속+온도로 파티클 상승 속도
+      c.heat.forEach(h=>{const u=h.userData;const yy=((u.y+1.2+t*spd*u.s*boost)% 1.6)-0.8;
+        h.position.set(u.x,yy,u.z);h.material.color.copy(col);h.material.emissive.copy(col);
+        h.material.opacity=.6*(1-(yy+0.8)/1.6);});
+    });
+  };
+},
+/* 4 캘린더 — 대형 롤 + 압하 + 두께 변화 */ ()=>{
+  const stand=frameBox(3.6,3.4,1.9,C.steelD);group.add(stand);
+  const top=roller(1.9,.9,48);const bot=roller(1.9,.9,48);
+  const inWeb=new THREE.Mesh(new THREE.BoxGeometry(2.6,.16,1.5),M(0x242C33,{r:.5,m:.35}));inWeb.position.set(-2.3,0,0);
+  const outWeb=new THREE.Mesh(new THREE.BoxGeometry(2.6,.08,1.5),M(0x1B2127,{r:.28,m:.6}));outWeb.position.set(2.3,0,0);
+  // 압하 실린더
+  const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.9,16),M(C.steel,{m:.85}));cyl.position.set(0,1.9,0);
+  const cyl2=cyl.clone();cyl2.position.y=-1.9;
+  group.add(top.g,bot.g,inWeb,outWeb,cyl,cyl2);
+  sceneUpdate=t=>{const sp=1.6*boost;top.cyl.rotation.x=t*sp;bot.cyl.rotation.x=-t*sp;
+    const th=Math.max(.05,.16*(V.porosity/40));outWeb.scale.y=th/.08;
+    const gap=.04+th;top.g.position.y=.9+gap/2;bot.g.position.y=-.9-gap/2;
+    cyl.scale.y=1-(.5-V.pressLoad/60);};
+},
+/* 5 노칭 — XY 갠트리 + 레이저 + 스크랩 + 탭 형상 */ ()=>{
+  const bed=new THREE.Mesh(new THREE.BoxGeometry(4.4,.14,2.4),M(C.steelD,{m:.5,r:.5}));bed.position.y=-.3;
+  const sheet=new THREE.Mesh(new THREE.BoxGeometry(4.0,.05,2.0),M(0x242C33,{r:.5,m:.35}));sheet.position.y=-.2;
+  const w=V.cellW/40,h=V.cellH/40;
+  // 완성 전극 (탭 포함)
+  const elec=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(w,.07,h),M(0x2A333D,{r:.35,m:.5}));
+  const tab=new THREE.Mesh(new THREE.BoxGeometry(w*.26,.07,.4),M(C.alu,{m:.9,r:.2}));tab.position.set(-w*.24,0,-h/2-.2);
+  elec.add(body,tab);elec.position.set(1.35,.35,0);elec.rotation.x=-.35;
+  // 갠트리 + 레이저 헤드
+  const gantry=new THREE.Mesh(new THREE.BoxGeometry(4.2,.16,.18),M(C.steel,{m:.8}));gantry.position.set(0,1.6,0);
+  const head=new THREE.Mesh(new THREE.CylinderGeometry(.16,.1,.5,16),M(C.steelD,{m:.85}));head.position.set(-1.2,1.35,0);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,1.55,8),M(C.red,{e:0xFF3322,ei:2.5,t:.85}));beam.position.set(-1.2,.55,0);
+  const sparks=[];const sg=new THREE.Group();
+  for(let i=0;i<12;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),M(0xFFC060,{e:0xFF7722,ei:2}));s.userData={a:Math.random()*6.28,s:.5+Math.random()};sparks.push(s);sg.add(s);}
+  group.add(bed,sheet,elec,gantry,head,beam,sg);
+  sceneUpdate=t=>{const x=-1.7+((t*.9)%3.4);head.position.x=x;beam.position.x=x;sg.position.set(x,-.15,0);
+    beam.material.emissiveIntensity=2+Math.sin(t*25)*1;
+    sparks.forEach(s=>{const u=s.userData;const r=(.15+((t*3)%1)*.4)*u.s;s.position.set(Math.cos(u.a)*r,((t*3)%1)*.3,Math.sin(u.a)*r*.5);s.material.opacity=1-((t*3)%1);});
+    elec.rotation.y=t*.3;};
+},
+/* 6 스태킹 — Z폴딩 아암 + 교대 적층 낙하 */ ()=>{
+  const table=new THREE.Mesh(new THREE.BoxGeometry(3,.2,2),M(C.steelD,{m:.5,r:.5}));table.position.y=-1.1;
+  const N=Math.min(V.layers*2+1,30);
+  const st=makeStack(N,-.95,2.0,1.5,.052);   // 시작은 위에서
+  const targets=st.layers.map((l,i)=>-.95+i*.052*1.06);
+  st.layers.forEach((l,i)=>l.position.y=2.4);
+  // 분리막 릴 + 폴딩 아암
+  const reelL=roller(1.6,.4,28);reelL.g.position.set(-2.4,1.1,0);
+  const reelR=roller(1.6,.4,28);reelR.g.position.set(2.4,1.1,0);
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(2.6,.1,.15),M(C.steel,{m:.8}));arm.position.set(0,1.5,0);
+  // 픽앤플레이스 헤드
+  const pick=new THREE.Mesh(new THREE.BoxGeometry(1.6,.12,1.2),M(C.steelD,{m:.7}));
+  group.add(table,st.g,reelL.g,reelR.g,arm,pick);group.position.y=.1;
+  sceneUpdate=t=>{
+    let landed=0;
+    st.layers.forEach((l,i)=>{if(t*boost>i*.14){l.position.y+=(targets[i]-l.position.y)*.14;if(Math.abs(l.position.y-targets[i])<.05)landed=i;}});
+    reelL.cyl.rotation.x=t*2;reelR.cyl.rotation.x=-t*2;
+    arm.rotation.z=Math.sin(t*3)*.12;
+    pick.position.y=targets[Math.min(landed+1,N-1)]+.5+Math.abs(Math.sin(t*3))*.3;};
+},
+/* 7 탭 용접 — 무지부 번들 + 혼/앤빌 + 스파크 */ ()=>{
+  const st=makeStack(14,-.55,-.1,1.5,.06);group.add(st.g);
+  // 무지부 번들 (한쪽으로 모임)
+  const bundle=new THREE.Mesh(new THREE.BoxGeometry(.5,.42,.6),M(C.copperL,{m:.9,r:.2}));bundle.position.set(-.55,.35,-1.05);
+  const tabA=new THREE.Mesh(new THREE.BoxGeometry(.5,.05,1.0),M(C.alu,{m:.95,r:.15}));tabA.position.set(-.55,.15,-1.35);
+  const tabC=new THREE.Mesh(new THREE.BoxGeometry(.5,.05,1.0),M(C.copperL,{m:.95,r:.2}));tabC.position.set(.55,.15,-1.35);
+  const bundleC=bundle.clone();bundleC.material=M(C.alu,{m:.9});bundleC.position.x=.55;
+  // 초음파 혼 + 앤빌
+  const horn=new THREE.Mesh(new THREE.CylinderGeometry(.16,.26,1.0,12),M(C.steel,{m:.85,r:.2}));horn.position.set(-.55,1.1,-1.05);
+  const anvil=new THREE.Mesh(new THREE.BoxGeometry(.6,.2,.7),M(C.steelD,{m:.8}));anvil.position.set(-.55,-.15,-1.05);
+  const sparks=[];const sg=new THREE.Group();
+  for(let i=0;i<18;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.028,5,5),M(0xFFDA80,{e:0xFFAA33,ei:2}));s.userData={a:Math.random()*6.28,s:.5+Math.random()};sparks.push(s);sg.add(s);}
+  sg.position.set(-.55,.32,-1.05);
+  group.add(bundle,bundleC,tabA,tabC,horn,anvil,sg);group.rotation.x=.22;group.position.y=.1;
+  sceneUpdate=t=>{const ph=(t*boost%2);horn.position.y=1.1-(ph<.4?ph*1.7:.68-Math.min(ph-.4,.4)*1.7);
+    const on=ph>.35&&ph<.8;horn.position.x=-.55+(on?Math.sin(t*80)*.006:0);
+    sparks.forEach(s=>{const u=s.userData;if(on){const r=(ph-.35)*u.s*1.3;s.visible=true;s.position.set(Math.cos(u.a)*r,(ph-.35)*.5,Math.sin(u.a)*r*.4);}else s.visible=false;});};
+},
+/* 8 전해액 주입 — 진공챔버 + 파우치 + 액면 + 함침 */ ()=>{
+  const chamber=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,3.4,40,1,true),M(0x8FA0AF,{t:.12,m:.2,r:.1}));chamber.rotation.z=Math.PI/2;
+  const capL=new THREE.Mesh(new THREE.CircleGeometry(1.7,40),M(C.steelD,{m:.6,r:.4}));capL.position.x=-1.7;capL.rotation.y=Math.PI/2;
+  const pouch=new THREE.Mesh(new THREE.BoxGeometry(2.0,2.8,.5),M(C.pouch,{t:.3,m:.5,r:.3}));
+  const core=new THREE.Mesh(new THREE.BoxGeometry(1.75,2.4,.36),M(0x2A333D,{r:.4}));
+  const liquid=new THREE.Mesh(new THREE.BoxGeometry(1.85,.02,.42),M(C.ion,{t:.45,e:C.ion,ei:.4}));liquid.position.y=-1.3;
+  const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.08,.05,.8,12),M(C.steel,{m:.85}));nozzle.position.y=1.9;
+  const drops=[];const dg=new THREE.Group();
+  for(let i=0;i<10;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.05,7,7),M(C.ion,{e:C.ion,ei:.9,t:.85}));d.userData={off:i*.2};drops.push(d);dg.add(d);}
+  // 함침 파티클
+  const wet=[];const wg=new THREE.Group();
+  for(let i=0;i<24;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.025,5,5),M(C.ion,{e:C.ion,ei:.7,t:.6}));p.userData={x:(Math.random()-.5)*1.6,y:-1.2+Math.random()*.3,s:.3+Math.random()};wet.push(p);wg.add(p);}
+  group.add(chamber,capL,pouch,core,liquid,nozzle,dg,wg);group.position.y=-.1;
+  sceneUpdate=t=>{const fill=Math.min(1,(t*boost%10)/7)*(V.fillAmt/3.5);const h=Math.min(2.5,2.7*fill);
+    liquid.scale.y=Math.max(h/.02,1);liquid.position.y=-1.3+h/2;
+    drops.forEach(d=>{const y=1.8-((t*1.6+d.userData.off)%1.8);d.position.y=y;d.visible=y>(-1.3+h);});
+    wet.forEach(p=>{const u=p.userData;const rise=Math.min(2.3,(t*boost*0.4*u.s)%2.5);p.position.set(u.x,-1.2+rise,.1);p.material.opacity=.6*(1-rise/2.3);});};
+},
+/* 9 화성 — 클램프 지그 + 프로브 + 이온 레인 + 전압 글로우 */ ()=>{
+  const jig1=new THREE.Mesh(new THREE.BoxGeometry(.14,3,1),M(C.steelD,{m:.6,r:.4}));jig1.position.x=-1.3;
+  const jig2=jig1.clone();jig2.position.x=1.3;
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,2.9,12),M(C.steel,{m:.8}));rod.rotation.z=Math.PI/2;rod.position.y=1.3;
+  const rod2=rod.clone();rod2.position.y=-1.3;
+  const pouch=new THREE.Mesh(new THREE.BoxGeometry(2.0,2.8,.46),M(C.pouch,{t:.22,m:.5,r:.3}));
+  const plates=new THREE.Group();
+  for(let i=0;i<7;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(.08,2.4,.32),i%2?M(C.copper,{m:.6,r:.35}):M(0x2A333D,{r:.4}));p.position.x=-.66+i*.22;plates.add(p);}
+  const glow=new THREE.PointLight(0x3EDB9C,0,7);glow.position.z=1.3;
+  const ions=[];const ig=new THREE.Group();
+  for(let i=0;i<34;i++){const io=new THREE.Mesh(new THREE.SphereGeometry(.03,6,6),M(C.ion,{e:C.ion,ei:1.4}));io.userData={y:-1.1+Math.random()*2.2,z:(Math.random()-.5)*.24,o:Math.random()*6.28,lane:Math.floor(Math.random()*6)};ions.push(io);ig.add(io);}
+  const probeA=new THREE.Mesh(new THREE.BoxGeometry(.28,.4,.06),M(C.alu,{m:.9}));probeA.position.set(-.5,1.68,0);
+  const probeC=probeA.clone();probeC.material=M(C.copperL,{m:.9});probeC.position.x=.5;
+  const wireA=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.7,8),M(C.red,{e:0x882222,ei:.5}));wireA.position.set(-.5,2.05,0);
+  group.add(jig1,jig2,rod,rod2,pouch,plates,glow,ig,probeA,probeC,wireA);group.position.y=.05;
+  sceneUpdate=t=>{const spd=.3+V.cRate*1.8;
+    ions.forEach(io=>{const u=io.userData;const x0=-.66+u.lane*.22+.11;io.position.set(x0+Math.sin(t*spd+u.o)*.09,u.y+Math.sin(t*.8+u.o)*.14,u.z);});
+    glow.intensity=.5+Math.sin(t*1.4)*.35;pouch.material.emissive=new THREE.Color(0x0E3326);pouch.material.emissiveIntensity=.2+Math.sin(t*1.4)*.14;};
+},
+/* 10 디개싱·패킹 — 검사 스캔 + 로봇 픽 + 출하 트레이 */ ()=>{
+  const cell=buildCell(.8);cell.position.y=1.3;
+  // 컨베이어
+  const conv=new THREE.Mesh(new THREE.BoxGeometry(5,.14,1.4),M(C.steelD,{m:.5,r:.5}));conv.position.y=-1.4;
+  const rollsG=new THREE.Group();for(let i=0;i<7;i++){const r=roller(1.4,.12,16);r.g.position.set(-2+i*.66,-1.32,0);rollsG.add(r.g);r.g.userData=r;}
+  // 트레이 + 슬롯 셀
+  const tray=new THREE.Group();const trayBase=new THREE.Mesh(new THREE.BoxGeometry(3.4,.16,1.9),M(0x2E3C48,{m:.3,r:.6}));tray.add(trayBase);
+  for(let i=0;i<3;i++){const sc=buildCell(.5);sc.rotation.x=-Math.PI/2;sc.position.set(-1+i*1,.3,0);tray.add(sc);}
+  tray.position.y=-1.15;
+  // 로봇 아암 (2관절)
+  const armBase=new THREE.Mesh(new THREE.CylinderGeometry(.25,.32,.4,20),M(C.steelD,{m:.7}));armBase.position.set(1.6,-1.2,0);
+  const arm1=new THREE.Mesh(new THREE.BoxGeometry(.14,1.6,.14),M(C.copper,{m:.6,r:.4}));arm1.position.set(1.6,.0,0);
+  const arm2=new THREE.Mesh(new THREE.BoxGeometry(.14,1.2,.14),M(C.copper,{m:.6,r:.4}));
+  const grip=new THREE.Mesh(new THREE.BoxGeometry(.5,.15,.5),M(C.steel,{m:.8}));
+  // 검사 스캔 라인
+  const scan=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.03),M(C.ion,{e:C.ion,ei:1.6,t:.7,m:0}));scan.rotation.x=-.1;
+  group.add(cell,conv,rollsG,tray,armBase,arm1,arm2,grip,scan);
+  sceneUpdate=t=>{const ph=(t*.35*boost)%3;let y;
+    rollsG.children.forEach(rg=>rg.userData.cyl.rotation.x=t*3);
+    if(ph<1){y=1.3;scan.visible=true;scan.position.set(0,1.3+Math.sin(ph*Math.PI*2)*1.2,.35);cell.rotation.y=t*.6;}
+    else{scan.visible=false;const k=Math.min(1,(ph-1)/1.4);y=1.3-k*2.2;cell.rotation.y=0;}
+    cell.position.y=Math.max(-.9,y);
+    arm2.position.set(1.6-Math.max(0,(1.3-cell.position.y))*.4,cell.position.y+.4,0);
+    arm2.rotation.z=(1.3-cell.position.y)*.2;
+    grip.position.set(cell.position.x,cell.position.y+.35,0);};
+}];
+
+let rebuildT=null;
+function setScene(i){if(!renderer)return;clearGroup();sceneUpdate=()=>{};clock.start();SCENES[i]();}
+function updateSceneParams(){if(!renderer||phase!==1)return;
+  if(['notch','stack'].includes(STAGES[cur].id)){clearTimeout(rebuildT);rebuildT=setTimeout(()=>setScene(cur+1),220);}}
+
+init3D();
+</script>
+
+
+</body>
+</html>
